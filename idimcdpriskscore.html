@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b3b66">
+<title>IDIM Lanari's CDP Risk Score</title>
+<style>
+:root{--blue:#0b3b66;--blue2:#1268a3;--bg:#f3f6f9;--card:#fff;--text:#17212b;--muted:#64748b;--border:#d9e2ec}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif}
+main{max-width:760px;margin:auto;padding:16px 14px 28px}
+.header{background:linear-gradient(135deg,var(--blue),var(--blue2));color:white;border-radius:18px;padding:20px 18px;margin-bottom:14px;box-shadow:0 6px 18px #0b3b6622}
+h1{font-size:21px;line-height:1.2;margin:0 0 6px}
+.subtitle{font-size:13px;opacity:.9;margin:0}
+.score-card{position:sticky;top:8px;z-index:5;background:rgba(255,255,255,.96);backdrop-filter:blur(8px);border:1px solid var(--border);border-radius:16px;padding:14px;margin-bottom:14px;box-shadow:0 4px 14px #17212b14}
+.score-row{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.score-number{font-size:30px;font-weight:800;color:var(--blue)}
+.risk-number{font-size:24px;font-weight:800}
+.bar{height:11px;background:#e8edf2;border-radius:99px;overflow:hidden;margin-top:10px}
+.fill{height:100%;width:0;background:linear-gradient(90deg,#7aa7c7,var(--blue2),#b42318);transition:width .25s}
+.section{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:12px;margin-bottom:12px}
+.section-title{font-size:12px;font-weight:800;color:var(--blue);text-transform:uppercase;letter-spacing:.06em;margin:2px 4px 9px}
+.option{display:flex;align-items:flex-start;gap:11px;padding:12px 9px;border-top:1px solid #edf1f5;cursor:pointer}
+.option:first-of-type{border-top:0}
+input{width:22px;height:22px;flex:0 0 22px;margin:1px 0 0;accent-color:var(--blue2)}
+.label{font-size:14px;line-height:1.32;flex:1}
+.badge{font-size:11px;font-weight:800;padding:4px 7px;border-radius:999px;white-space:nowrap}
+.low{background:#e7f0f7;color:#315a78}.medium{background:#fff1cc;color:#765400}.high{background:#fde5e2;color:#9d2419}
+.actions{display:flex;gap:9px;margin-top:12px}
+button{border:0;border-radius:12px;padding:12px 16px;font-weight:800;font-size:14px;cursor:pointer}
+.primary{background:var(--blue);color:white;flex:1}.secondary{background:#e8edf2;color:var(--text)}
+.note{font-size:11px;color:var(--muted);line-height:1.45;margin:12px 3px 0}
+@media(max-width:480px){.badge{font-size:10px}.label{font-size:13.5px}.score-card{top:4px}}
+</style>
+</head>
+<body>
+<main>
+<header class="header">
+  <h1>IDIM Lanari's CDP Risk Score</h1>
+  <p class="subtitle">Calculadora móvil de riesgo de “clavado de punta” durante la internación</p>
+</header>
+
+<div class="score-card">
+  <div class="score-row">
+    <div><div style="font-size:12px;color:#64748b">Puntaje</div><div class="score-number"><span id="score">0</span> / 47</div></div>
+    <div style="text-align:right"><div style="font-size:12px;color:#64748b">Riesgo estimado</div><div class="risk-number" id="risk">0%</div></div>
+  </div>
+  <div class="bar"><div class="fill" id="fill"></div></div>
+  <div style="display:flex;justify-content:space-between;font-size:11px;color:#64748b;margin-top:6px">
+    <span id="category">Sin factores seleccionados</span><span>Máximo: 47 puntos</span>
+  </div>
+</div>
+
+<form id="form">
+<div class="section">
+<div class="section-title">Factores de internación</div>
+
+<label class="option"><input type="checkbox" data-points="2"><span class="label">Paciente de cirugía abdominal</span><span class="badge medium">MEDIO · 2</span></label>
+<label class="option"><input type="checkbox" data-points="2"><span class="label">Paciente de hemodinamia</span><span class="badge medium">MEDIO · 2</span></label>
+<label class="option"><input type="checkbox" data-points="3"><span class="label">Colocación de endoprótesis de aorta</span><span class="badge high">ALTO · 3</span></label>
+<label class="option"><input type="checkbox" data-points="2"><span class="label">Colocación de TAVI</span><span class="badge medium">MEDIO · 2</span></label>
+<label class="option"><input type="checkbox" data-points="2"><span class="label">Tiene colostomía</span><span class="badge medium">MEDIO · 2</span></label>
+<label class="option"><input type="checkbox" data-points="3"><span class="label">Olor a colostomía alrededor del paciente</span><span class="badge high">ALTO · 3</span></label>
+<label class="option"><input type="checkbox" data-points="3"><span class="label">Punto dehiscente con secreción</span><span class="badge high">ALTO · 3</span></label>
+<label class="option"><input type="checkbox" data-points="2"><span class="label">Paciente pusilánime</span><span class="badge medium">MEDIO · 2</span></label>
+<label class="option"><input type="checkbox" data-points="2"><span class="label">Excitación psicomotriz</span><span class="badge medium">MEDIO · 2</span></label>
+<label class="option"><input type="checkbox" data-points="2"><span class="label">Familia esquizotípica o llamativa</span><span class="badge medium">MEDIO · 2</span></label>
+<label class="option"><input type="checkbox" data-points="2"><span class="label">Familiar de alguien de APUBA</span><span class="badge medium">MEDIO · 2</span></label>
+<label class="option"><input type="checkbox" data-points="3"><span class="label">No capita pero lo metieron igual</span><span class="badge high">ALTO · 3</span></label>
+<label class="option"><input type="checkbox" data-points="3"><span class="label">Fue atendido antes en el Sanatorio Güemes</span><span class="badge high">ALTO · 3</span></label>
+<label class="option"><input type="checkbox" data-points="2"><span class="label">Fue atendido antes en el Hospital Sirio-Libanés</span><span class="badge medium">MEDIO · 2</span></label>
+<label class="option"><input type="checkbox" data-points="3"><span class="label">Cumple criterios de empiojado</span><span class="badge high">ALTO · 3</span></label>
+<label class="option"><input type="checkbox" data-points="1"><span class="label">Edema crónico con signo del Parmiggiano</span><span class="badge low">BAJO · 1</span></label>
+<label class="option"><input type="checkbox" data-points="1"><span class="label">Fue atendido antes en el Sanatorio Colegiales</span><span class="badge low">BAJO · 1</span></label>
+<label class="option"><input type="checkbox" data-points="2"><span class="label">Fue atendido antes en otro sanatorio de PAMI de los no especificados</span><span class="badge medium">MEDIO · 2</span></label>
+<label class="option"><input type="checkbox" data-points="3"><span class="label">Excitación psicomotriz con requerimiento de neurolépticos de uso menos frecuente en excitación psicomotriz (levomepromazina, dexmedetomidina, propofol)</span><span class="badge high">ALTO · 3</span></label>
+<label class="option"><input type="checkbox" data-points="1"><span class="label">Acceso venoso dificultoso</span><span class="badge low">BAJO · 1</span></label>
+<label class="option"><input type="checkbox" data-points="1"><span class="label">Osmostato crónicamente disfuncional con tendencia a la hiponatremia</span><span class="badge low">BAJO · 1</span></label>
+<label class="option"><input type="checkbox" data-points="1"><span class="label">Balcanización del cuadro clínico inicial</span><span class="badge low">BAJO · 1</span></label>
+<label class="option"><input type="checkbox" data-points="1"><span class="label">Fue hallado gritando “Enfermera” en más de tres ocasiones distintas</span><span class="badge low">BAJO · 1</span></label>
+<label class="option"><input type="checkbox" data-points="2"><span class="label">Cuenta con obra social/prepaga pero decidió atenderse igual en IDIM</span><span class="badge medium">MEDIO · 2</span></label>
+</div>
+
+<div class="actions">
+<button type="button" class="primary" id="calc">Calcular riesgo</button>
+<button type="button" class="secondary" id="reset">Limpiar</button>
+</div>
+</form>
+
+<p class="note"><strong>Metodología configurada:</strong> bajo = 1 punto, medio = 2 puntos, alto = 3 puntos. El porcentaje mostrado es una transformación lineal del puntaje sobre el máximo posible de 47 puntos. Es una escala humorística/no validada y no debe utilizarse para decisiones clínicas reales.</p>
+</main>
+
+<script>
+const MAX=47;
+const checks=[...document.querySelectorAll('input[type=checkbox]')];
+const scoreEl=document.getElementById('score');
+const riskEl=document.getElementById('risk');
+const fill=document.getElementById('fill');
+const category=document.getElementById('category');
+
+function calculate(){
+  const score=checks.filter(x=>x.checked).reduce((s,x)=>s+Number(x.dataset.points),0);
+  const risk=Math.round(score/MAX*100);
+  scoreEl.textContent=score;
+  riskEl.textContent=risk+'%';
+  fill.style.width=risk+'%';
+  if(score===0) category.textContent='Sin factores seleccionados';
+  else if(risk<34) category.textContent='Riesgo bajo';
+  else if(risk<67) category.textContent='Riesgo moderado';
+  else category.textContent='Riesgo alto';
+}
+checks.forEach(x=>x.addEventListener('change',calculate));
+document.getElementById('calc').addEventListener('click',calculate);
+document.getElementById('reset').addEventListener('click',()=>{checks.forEach(x=>x.checked=false);calculate()});
+calculate();
+</script>
+</body>
+</html>

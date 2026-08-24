@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>IDIM Lanari's CDP Risk Score</title>
+  <style>
+    :root {
+      --bg-primary: #0f172a;
+      --bg-card: #1e293b;
+      --bg-item: #334155;
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --accent-blue: #38bdf8;
+      --risk-low: #10b981;
+      --risk-med: #f59e0b;
+      --risk-high: #ef4444;
+      --risk-crit: #b91c1c;
+      --border-color: #475569;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      background-color: var(--bg-primary);
+      color: var(--text-main);
+      padding: 14px;
+      padding-bottom: 120px;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 18px;
+      padding: 12px 6px;
+    }
+
+    .badge-header {
+      display: inline-block;
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      background: rgba(56, 189, 248, 0.15);
+      color: var(--accent-blue);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      padding: 4px 10px;
+      border-radius: 999px;
+      margin-bottom: 8px;
+    }
+
+    h1 {
+      font-size: 1.45rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: #fff;
+    }
+
+    p.subtitle {
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+
+    .form-container {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .item-label {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      padding: 12px 14px;
+      border-radius: 12px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      user-select: none;
+    }
+
+    .item-label:active {
+      transform: scale(0.985);
+    }
+
+    .item-content {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      padding-right: 12px;
+      flex: 1;
+    }
+
+    .item-title {
+      font-size: 0.88rem;
+      font-weight: 500;
+      line-height: 1.3;
+      color: #f1f5f9;
+    }
+
+    .tag-weight {
+      display: inline-block;
+      align-self: flex-start;
+      font-size: 0.65rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      padding: 2px 6px;
+      border-radius: 4px;
+    }
+
+    .tag-bajo { background: rgba(16, 185, 129, 0.15); color: #34d399; }
+    .tag-medio { background: rgba(245, 158, 11, 0.15); color: #fbbf24; }
+    .tag-alto { background: rgba(239, 68, 68, 0.2); color: #f87171; }
+
+    /* Custom Checkbox */
+    input[type="checkbox"] {
+      appearance: none;
+      -webkit-appearance: none;
+      width: 22px;
+      height: 22px;
+      border: 2px solid var(--border-color);
+      border-radius: 6px;
+      background: transparent;
+      outline: none;
+      cursor: pointer;
+      position: relative;
+      flex-shrink: 0;
+      transition: all 0.2s ease;
+    }
+
+    input[type="checkbox"]:checked {
+      background: var(--accent-blue);
+      border-color: var(--accent-blue);
+    }
+
+    input[type="checkbox"]:checked::after {
+      content: '✓';
+      position: absolute;
+      color: #0f172a;
+      font-size: 14px;
+      font-weight: 900;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+    }
+
+    .item-label.active {
+      border-color: var(--accent-blue);
+      background: #24344d;
+    }
+
+    /* Fixed Bottom Bar */
+    .bottom-bar {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: rgba(15, 23, 42, 0.95);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-top: 1px solid var(--border-color);
+      padding: 12px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      z-index: 100;
+      box-shadow: 0 -8px 24px rgba(0,0,0,0.5);
+    }
+
+    .score-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .score-title {
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+      font-weight: 700;
+    }
+
+    .score-val {
+      font-size: 1.6rem;
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+      transition: color 0.3s ease;
+    }
+
+    .risk-verdict {
+      font-size: 0.78rem;
+      font-weight: 600;
+      line-height: 1.2;
+      color: var(--text-muted);
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 6px;
+      background: #334155;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--risk-low);
+      transition: width 0.3s ease, background 0.3s ease;
+    }
+
+    .btn-reset {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      font-size: 0.72rem;
+      text-decoration: underline;
+      cursor: pointer;
+      align-self: flex-end;
+      padding-top: 2px;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="badge-header">IDIM Alfredo Lanari • Score Clínico</div>
+    <h1>CDP Risk Score</h1>
+    <p class="subtitle">Calculadora del Riesgo de Clavado de Punta durante la Internación</p>
+  </header>
+
+  <div class="form-container" id="formList"></div>
+
+  <div class="bottom-bar">
+    <div class="score-row">
+      <div>
+        <div class="score-title">Riesgo Estimado de CDP</div>
+        <div class="risk-verdict" id="riskLabel">Riesgo Basal / Guardia Calma</div>
+      </div>
+      <div class="score-val" id="riskPercent">2.0%</div>
+    </div>
+    <div class="progress-track">
+      <div class="progress-fill" id="riskBar"></div>
+    </div>
+    <button class="btn-reset" onclick="resetForm()">Reiniciar Calculadora</button>
+  </div>
+
+  <script>
+    // Variables y pesos (Bajo: 1, Medio: 2.2, Alto: 4.2)
+    const items = [
+      { id: "c_abd", label: "Paciente de cirugía abdominal", level: "medio", w: 2.2 },
+      { id: "hemod", label: "Paciente de hemodinamia", level: "medio", w: 2.2 },
+      { id: "endopr", label: "Colocación de endoprótesis de aorta", level: "alto", w: 4.2 },
+      { id: "tavi", label: "Colocación de TAVI", level: "medio", w: 2.2 },
+      { id: "colost", label: "Tiene colostomía", level: "medio", w: 2.2 },
+      { id: "olor_col", label: "Olor a colostomía alrededor del paciente", level: "alto", w: 4.2 },
+      { id: "dehiscente", label: "Punto dehiscente con secreción", level: "alto", w: 4.2 },
+      { id: "pusilanime", label: "Paciente pusilánime", level: "medio", w: 2.2 },
+      { id: "excitacion", label: "Excitación psicomotriz", level: "medio", w: 2.2 },
+      { id: "esquizo", label: "Familia esquizotípica o llamativa", level: "medio", w: 2.2 },
+      { id: "apuba", label: "Familiar de alguien de APUBA", level: "medio", w: 2.2 },
+      { id: "nocapita", label: "No capita pero lo metieron igual", level: "alto", w: 4.2 },
+      { id: "guemes", label: "Fue atendido antes en el Sanatorio Güemes", level: "alto", w: 4.2 },
+      { id: "sirio", label: "Fue atendido antes en el Hospital Sirio-Libanés", level: "medio", w: 2.2 },
+      { id: "empiojado", label: "Cumple criterios de empiojado", level: "alto", w: 4.2 },
+      { id: "parmiggiano", label: "Edema crónico con signo del Parmiggiano", level: "bajo", w: 1.0 },
+      { id: "colegiales", label: "Fue atendido antes en el Sanatorio Colegiales", level: "bajo", w: 1.0 },
+      { id: "otrapami", label: "Fue atendido antes en otro sanatorio de PAMI no especificado", level: "medio", w: 2.2 },
+      { id: "neurolep", label: "Excitación psicomotriz c/ requerimiento de neurolépticos infrecuentes (levomepromazina, dexmedetomidina, propofol)", level: "alto", w: 4.2 },
+      { id: "acceso_dif", label: "Acceso venoso dificultoso", level: "bajo", w: 1.0 },
+      { id: "osmostato", label: "Osmostato crónicamente disfuncional con tendencia a la hiponatremia", level: "bajo", w: 1.0 },
+      { id: "balcan", label: "Balcanización del cuadro clínico inicial", level: "bajo", w: 1.0 },
+      { id: "enfermera", label: "Fue hallado gritando '¡Enfermera!' en > 3 ocasiones distintas", level: "bajo", w: 1.0 },
+      { id: "os_idim", label: "Cuenta con obra social/prepaga pero decidió atenderse en IDIM", level: "medio", w: 2.2 }
+    ];
+
+    const container = document.getElementById("formList");
+
+    // Render Form
+    items.forEach((item) => {
+      const card = document.createElement("label");
+      card.className = "item-label";
+      card.htmlFor = item.id;
+      card.innerHTML = `
+        <div class="item-content">
+          <span class="tag-weight tag-${item.level}">Aporte ${item.level}</span>
+          <span class="item-title">${item.label}</span>
+        </div>
+        <input type="checkbox" id="${item.id}" value="${item.w}" onchange="calculateScore()">
+      `;
+      container.appendChild(card);
+    });
+
+    function calculateScore() {
+      let sumWeight = 0;
+      const checkboxes = document.querySelectorAll('input[type="checkbox"]');
+      
+      checkboxes.forEach((cb) => {
+        const parent = cb.closest('.item-label');
+        if (cb.checked) {
+          sumWeight += parseFloat(cb.value);
+          parent.classList.add('active');
+        } else {
+          parent.classList.remove('active');
+        }
+      });
+
+      // Modelo de crecimiento exponencial / logístico asintótico
+      // Base: ~2.0%. A medida que se acumula peso, el riesgo escala exponencialmente hacia 99.9%.
+      const baseRisk = 2.0;
+      const expRisk = 100 - (100 - baseRisk) * Math.exp(-0.13 * sumWeight);
+      const finalRisk = Math.min(99.9, Math.max(baseRisk, expRisk));
+
+      updateUI(finalRisk);
+    }
+
+    function updateUI(risk) {
+      const percentEl = document.getElementById("riskPercent");
+      const labelEl = document.getElementById("riskLabel");
+      const barEl = document.getElementById("riskBar");
+
+      percentEl.innerText = risk.toFixed(1) + "%";
+      barEl.style.width = risk + "%";
+
+      if (risk < 15) {
+        percentEl.style.color = "var(--risk-low)";
+        barEl.style.background = "var(--risk-low)";
+        labelEl.innerText = "Riesgo Basal • Guardia Tranquila";
+      } else if (risk < 45) {
+        percentEl.style.color = "var(--risk-med)";
+        barEl.style.background = "var(--risk-med)";
+        labelEl.innerText = "Riesgo Moderado • Paciente para seguir de cerca";
+      } else if (risk < 80) {
+        percentEl.style.color = "var(--risk-high)";
+        barEl.style.background = "var(--risk-high)";
+        labelEl.innerText = "¡Alarma Naranja! • CDP Inminente antes del pase";
+      } else {
+        percentEl.style.color = "var(--risk-crit)";
+        barEl.style.background = "var(--risk-crit)";
+        labelEl.innerText = "🔥 CDP Crítico • Clavado de punta inevitable. Avisar a UTI.";
+      }
+    }
+
+    function resetForm() {
+      document.querySelectorAll('input[type="checkbox"]').forEach(cb => cb.checked = false);
+      calculateScore();
+    }
+
+    calculateScore();
+  </script>
+</body>
+</html>
