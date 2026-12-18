@@ -1,0 +1,1203 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>VPP — Regla Digital Nocturna</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'monospace']
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    :root {
+      --bg-page: #0d1015;
+      --bg-card: #151921;
+      --bg-sub: #1c212c;
+      --border: #2a313f;
+    }
+
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+      background-color: var(--bg-page);
+      color: #dde2ea;
+      font-size: 14px;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }
+
+    .subcard {
+      background: var(--bg-sub);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 44px;
+      padding: 0 14px;
+      font-size: 13px;
+      font-weight: 500;
+      border-radius: 6px;
+      border: 1px solid #353e4f;
+      background: #1c212c;
+      color: #dde2ea;
+      cursor: pointer;
+      user-select: none;
+      transition: background-color 0.12s ease, border-color 0.12s ease;
+    }
+
+    .btn:active {
+      background: #283040;
+    }
+
+    .btn-sm {
+      min-height: 36px;
+      padding: 0 11px;
+      font-size: 12px;
+    }
+
+    .btn-primary {
+      background: #294a7a;
+      border-color: #3c65a1;
+      color: #f8fafc;
+      font-weight: 600;
+    }
+
+    .btn-primary:active {
+      background: #335c96;
+    }
+
+    .btn-active {
+      background: #293345;
+      border-color: #6c85ad;
+      color: #ffffff;
+      font-weight: 600;
+    }
+
+    .color-pill {
+      border: 1px solid #475569;
+      border-radius: 5px;
+      cursor: pointer;
+    }
+
+    .color-pill.active {
+      outline: 2px solid #93b5e1;
+      outline-offset: 2px;
+    }
+
+    input[type="range"] {
+      accent-color: #5b8fd9;
+      height: 28px;
+    }
+
+    input[type="checkbox"] {
+      accent-color: #4ea874;
+      width: 18px;
+      height: 18px;
+      flex-shrink: 0;
+    }
+
+    details > summary {
+      list-style: none;
+      cursor: pointer;
+    }
+    details > summary::-webkit-details-marker {
+      display: none;
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased pb-8">
+  <!-- Toast -->
+  <div id="toast" class="fixed bottom-5 left-1/2 z-50 hidden -translate-x-1/2 rounded-md border border-[#3d4759] bg-[#1e2430] px-4 py-2.5 text-xs font-medium text-[#e2e8f0] shadow-2xl whitespace-nowrap">
+    <span id="toastText">Listo</span>
+  </div>
+
+  <!-- Hidden file inputs: rear camera + gallery -->
+  <input id="cameraInput" type="file" accept="image/*" capture="environment" class="hidden" />
+  <input id="galleryInput" type="file" accept="image/*" class="hidden" />
+
+  <!-- Compact Header -->
+  <header class="sticky top-0 z-30 border-b border-[#242a36] bg-[#11141b]/95 backdrop-blur">
+    <div class="mx-auto flex max-w-xl items-center justify-between gap-2 px-3 py-2.5">
+      <div>
+        <h1 class="text-sm font-semibold tracking-tight text-[#eef2f6]">VPP · Presión Arterial</h1>
+        <p class="text-[11px] text-[#848f9e]">Variación de Presión de Pulso</p>
+      </div>
+      <div class="flex items-center gap-1.5">
+        <label for="cameraInput" class="btn btn-sm btn-primary">Cámara</label>
+        <label for="galleryInput" class="btn btn-sm">Galería</label>
+      </div>
+    </div>
+  </header>
+
+  <main class="mx-auto max-w-xl space-y-3 px-3 pt-3">
+    <!-- Empty / Initial Capture Card -->
+    <section id="emptyState" class="card p-6 text-center space-y-4">
+      <div class="space-y-1.5">
+        <h2 class="text-base font-semibold text-[#e8ecf2]">Sacá una foto del monitor o de la tira</h2>
+        <p class="text-xs leading-relaxed text-[#8d97a6]">
+          Encuadrá al menos 3 ciclos respiratorios de la onda de presión arterial invasiva. Funciona con pantallas oscuras y tiras impresas en papel.
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+        <label for="cameraInput" class="btn btn-primary w-full">Sacar foto con cámara</label>
+        <label for="galleryInput" class="btn w-full">Elegir de la galería</label>
+      </div>
+
+      <p class="text-[11px] text-[#6d7787]">En computadora también podés pegar una captura con <span class="font-mono text-[#9aa4b2]">Ctrl+V</span>.</p>
+    </section>
+
+    <!-- Active Workspace (hidden until a photo is loaded) -->
+    <div id="workspace" class="hidden space-y-3">
+      <!-- Image & Measurement Stage -->
+      <section class="card p-3 space-y-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <div class="grid grid-cols-2 gap-1.5 flex-1">
+            <button id="modeAutoBtn" type="button" class="btn btn-sm btn-active">Automático</button>
+            <button id="modeRulerBtn" type="button" class="btn btn-sm">Regla manual</button>
+          </div>
+          <button id="resetBtn" type="button" class="btn btn-sm">Restaurar</button>
+        </div>
+
+        <p id="modeHint" class="text-[11px] text-[#8d97a6]">
+          Arrastrá con el dedo sobre la onda para encuadrar la curva de presión arterial.
+        </p>
+
+        <!-- Manual ruler selector (only in ruler mode) -->
+        <div id="rulerControls" class="hidden grid-cols-2 gap-1.5">
+          <button id="pickMaxBtn" type="button" class="btn btn-sm btn-active">Medir PPmáx (rojo)</button>
+          <button id="pickMinBtn" type="button" class="btn btn-sm">Medir PPmín (azul)</button>
+        </div>
+
+        <div id="canvasBox" class="relative flex min-h-[220px] items-center justify-center overflow-hidden rounded border border-[#2a313f] bg-[#080a0e]">
+          <canvas id="imageCanvas" class="max-h-[52vh] max-w-full cursor-crosshair select-none touch-none"></canvas>
+          <div id="eyedropperHint" class="pointer-events-none absolute top-2 left-1/2 hidden -translate-x-1/2 rounded border border-[#b08642] bg-[#211c14] px-3 py-1 text-[11px] font-medium text-[#e8c68a] shadow">
+            Tocá directamente sobre la línea de la onda
+          </div>
+        </div>
+
+        <!-- Collapsible fine-tuning drawer (auto mode only) -->
+        <details id="tuningDrawer" class="subcard px-3 py-2">
+          <summary class="flex items-center justify-between text-xs font-medium text-[#a8b2c0]">
+            <span>Ajustes de detección (color, sensibilidad, ángulo)</span>
+            <span id="detectedColorBadge" class="font-mono text-[11px] text-[#7c8696]">Auto</span>
+          </summary>
+
+          <div class="mt-3 space-y-3 border-t border-[#2a313f] pt-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <button type="button" data-color="auto" class="color-pill active bg-[#242a36] px-2.5 py-1 text-[11px] font-medium text-[#dde2ea]">Auto</button>
+                <button type="button" data-color="red" class="color-pill h-7 w-7 bg-[#dc4c4c]" title="Rojo"></button>
+                <button type="button" data-color="yellow" class="color-pill h-7 w-7 bg-[#d4a72c]" title="Amarillo"></button>
+                <button type="button" data-color="cyan" class="color-pill h-7 w-7 bg-[#2aa6bf]" title="Cian"></button>
+                <button type="button" data-color="white" class="color-pill h-7 w-7 bg-[#d8dee9]" title="Blanco"></button>
+                <button type="button" data-color="dark" class="color-pill h-7 w-7 bg-[#1e242d]" title="Oscuro (papel)"></button>
+                <button id="customColorSwatch" type="button" data-color="custom" class="color-pill hidden h-7 w-7" title="Muestreado"></button>
+              </div>
+              <div class="flex gap-1.5">
+                <button id="eyedropperBtn" type="button" class="btn btn-sm">Gotero</button>
+                <button id="toggleOverlayBtn" type="button" class="btn btn-sm btn-active">Trazo</button>
+              </div>
+            </div>
+
+            <div class="space-y-2">
+              <div>
+                <div class="flex justify-between text-[11px] text-[#9aa4b2]">
+                  <label for="sensitivitySlider">Sensibilidad</label>
+                  <span id="sensitivityVal" class="font-mono text-[#dde2ea]">55%</span>
+                </div>
+                <input id="sensitivitySlider" type="range" min="15" max="92" value="55" class="w-full" />
+              </div>
+
+              <div>
+                <div class="flex justify-between text-[11px] text-[#9aa4b2]">
+                  <label for="smoothSlider">Suavizado</label>
+                  <span id="smoothVal" class="font-mono text-[#dde2ea]">3 px</span>
+                </div>
+                <input id="smoothSlider" type="range" min="1" max="11" step="2" value="3" class="w-full" />
+              </div>
+
+              <div>
+                <div class="flex justify-between text-[11px] text-[#9aa4b2]">
+                  <label for="rotateSlider">Enderezar foto</label>
+                  <span id="rotateVal" class="font-mono text-[#dde2ea]">0.0°</span>
+                </div>
+                <input id="rotateSlider" type="range" min="-15" max="15" step="0.5" value="0" class="w-full" />
+              </div>
+            </div>
+          </div>
+        </details>
+      </section>
+
+      <!-- VPP Result Card -->
+      <section class="card p-4 space-y-3">
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <div class="text-[11px] font-medium uppercase tracking-wider text-[#8d97a6]">VPP calculada</div>
+            <div id="vppBigValue" class="mt-0.5 font-mono text-4xl font-semibold tracking-tight text-[#eef2f6]">—</div>
+          </div>
+          <div class="flex flex-col items-end gap-1.5">
+            <span id="vppCategoryBadge" class="rounded border border-[#3a4354] bg-[#1d222c] px-2.5 py-1 text-[11px] font-medium text-[#a3aebf]">Umbral ≥ 13%</span>
+            <button id="copyResultBtn" type="button" class="btn btn-sm">Copiar</button>
+          </div>
+        </div>
+
+        <p id="vppInterpretation" class="text-xs leading-relaxed text-[#a8b2c0]">
+          Ajustá el recuadro sobre la curva de presión arterial.
+        </p>
+
+        <div class="grid grid-cols-2 gap-2">
+          <div class="subcard p-2.5">
+            <div class="text-[11px] text-[#8d97a6]">PPmáx</div>
+            <div id="ppMaxReadout" class="font-mono text-base font-semibold text-[#e07676]">—</div>
+            <div id="ppMaxSub" class="text-[11px] text-[#7c8696]">—</div>
+          </div>
+          <div class="subcard p-2.5">
+            <div class="text-[11px] text-[#8d97a6]">PPmín</div>
+            <div id="ppMinReadout" class="font-mono text-base font-semibold text-[#7aa7e6]">—</div>
+            <div id="ppMinSub" class="text-[11px] text-[#7c8696]">—</div>
+          </div>
+        </div>
+
+        <div id="formulaSubstituted" class="subcard px-3 py-2 text-center font-mono text-[11px] text-[#9aa4b2]">
+          VPP = (PPmáx − PPmín) / [(PPmáx + PPmín) / 2] × 100
+        </div>
+
+        <!-- Beat exclusion chips (auto mode only) -->
+        <div id="beatsSection" class="border-t border-[#262c38] pt-2.5 space-y-1.5">
+          <div class="flex items-center justify-between text-[11px] text-[#8d97a6]">
+            <span>Latidos (tocá para excluir artefactos):</span>
+            <button id="includeAllBeatsBtn" type="button" class="hidden text-[#7aa7e6]">Incluir todos</button>
+          </div>
+          <div id="beatChips" class="flex flex-wrap gap-1.5"></div>
+        </div>
+      </section>
+    </div>
+
+    <!-- Validity Checklist (always visible & tap-friendly) -->
+    <section class="card p-4 space-y-2.5">
+      <div class="flex items-center justify-between">
+        <h3 class="text-xs font-semibold uppercase tracking-wider text-[#aeb7c4]">Condiciones de validez (umbral ≥ 13%)</h3>
+        <span id="validityBadge" class="font-mono text-xs text-[#c99b52]">0 / 3</span>
+      </div>
+
+      <label class="flex cursor-pointer items-center gap-3 rounded py-1 text-xs text-[#cfd6e0]">
+        <input id="chkSinus" type="checkbox" />
+        <span>Ritmo cardíaco sinusal</span>
+      </label>
+
+      <label class="flex cursor-pointer items-center gap-3 rounded py-1 text-xs text-[#cfd6e0]">
+        <input id="chkVt" type="checkbox" />
+        <span>Volumen corriente (Vt) en 8–10 mL/kg de peso teórico</span>
+      </label>
+
+      <label class="flex cursor-pointer items-center gap-3 rounded py-1 text-xs text-[#cfd6e0]">
+        <input id="chkNoSpont" type="checkbox" />
+        <span>Sin ventilación espontánea durante la medida</span>
+      </label>
+
+      <p id="validitySummary" class="border-t border-[#262c38] pt-2 text-[11px] leading-snug text-[#8d97a6]">
+        Deben cumplirse las 3 condiciones para interpretar la VPP de forma confiable.
+      </p>
+    </section>
+  </main>
+
+  <script>
+    const state = {
+      sourceImage: null,
+      workCanvas: document.createElement('canvas'),
+      mode: 'auto', // 'auto' | 'ruler'
+      roi: { x: 0.06, y: 0.30, w: 0.88, h: 0.38 },
+      colorMode: 'auto',
+      customRgb: [224, 68, 68],
+      sensitivity: 55,
+      smoothWindow: 3,
+      rotationDeg: 0,
+      showOverlay: true,
+      eyedropperActive: false,
+      excludedBeats: new Set(),
+      activeRuler: 'max',
+      rulerMax: { x: 0.30, y1: 0.32, y2: 0.64 },
+      rulerMin: { x: 0.65, y1: 0.40, y2: 0.62 },
+      analysis: null
+    };
+
+    const dom = {
+      cameraInput: document.getElementById('cameraInput'),
+      galleryInput: document.getElementById('galleryInput'),
+      emptyState: document.getElementById('emptyState'),
+      workspace: document.getElementById('workspace'),
+      modeAutoBtn: document.getElementById('modeAutoBtn'),
+      modeRulerBtn: document.getElementById('modeRulerBtn'),
+      resetBtn: document.getElementById('resetBtn'),
+      modeHint: document.getElementById('modeHint'),
+      rulerControls: document.getElementById('rulerControls'),
+      pickMaxBtn: document.getElementById('pickMaxBtn'),
+      pickMinBtn: document.getElementById('pickMinBtn'),
+      canvasBox: document.getElementById('canvasBox'),
+      imageCanvas: document.getElementById('imageCanvas'),
+      eyedropperHint: document.getElementById('eyedropperHint'),
+      tuningDrawer: document.getElementById('tuningDrawer'),
+      detectedColorBadge: document.getElementById('detectedColorBadge'),
+      customColorSwatch: document.getElementById('customColorSwatch'),
+      eyedropperBtn: document.getElementById('eyedropperBtn'),
+      toggleOverlayBtn: document.getElementById('toggleOverlayBtn'),
+      sensitivitySlider: document.getElementById('sensitivitySlider'),
+      sensitivityVal: document.getElementById('sensitivityVal'),
+      smoothSlider: document.getElementById('smoothSlider'),
+      smoothVal: document.getElementById('smoothVal'),
+      rotateSlider: document.getElementById('rotateSlider'),
+      rotateVal: document.getElementById('rotateVal'),
+      vppBigValue: document.getElementById('vppBigValue'),
+      vppCategoryBadge: document.getElementById('vppCategoryBadge'),
+      vppInterpretation: document.getElementById('vppInterpretation'),
+      copyResultBtn: document.getElementById('copyResultBtn'),
+      ppMaxReadout: document.getElementById('ppMaxReadout'),
+      ppMaxSub: document.getElementById('ppMaxSub'),
+      ppMinReadout: document.getElementById('ppMinReadout'),
+      ppMinSub: document.getElementById('ppMinSub'),
+      formulaSubstituted: document.getElementById('formulaSubstituted'),
+      beatsSection: document.getElementById('beatsSection'),
+      beatChips: document.getElementById('beatChips'),
+      includeAllBeatsBtn: document.getElementById('includeAllBeatsBtn'),
+      chkSinus: document.getElementById('chkSinus'),
+      chkVt: document.getElementById('chkVt'),
+      chkNoSpont: document.getElementById('chkNoSpont'),
+      validityBadge: document.getElementById('validityBadge'),
+      validitySummary: document.getElementById('validitySummary'),
+      toast: document.getElementById('toast'),
+      toastText: document.getElementById('toastText')
+    };
+
+    const COLOR_PRESETS = {
+      red: [224, 68, 68],
+      yellow: [234, 192, 40],
+      cyan: [34, 200, 224],
+      white: [238, 242, 248],
+      dark: [24, 30, 38]
+    };
+
+    let toastTimer = null;
+    function showToast(msg) {
+      dom.toastText.textContent = msg;
+      dom.toast.classList.remove('hidden');
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => dom.toast.classList.add('hidden'), 2200);
+    }
+
+    // =========================================================================
+    // CANVAS & TOUCH / MOUSE INTERACTION
+    // =========================================================================
+    function updateWorkCanvas() {
+      if (!state.sourceImage) return;
+      const srcW = state.sourceImage.naturalWidth || state.sourceImage.width;
+      const srcH = state.sourceImage.naturalHeight || state.sourceImage.height;
+      const maxW = 1100;
+      const scale = srcW > maxW ? maxW / srcW : 1;
+      const w = Math.round(srcW * scale);
+      const h = Math.round(srcH * scale);
+
+      state.workCanvas.width = w;
+      state.workCanvas.height = h;
+      const ctx = state.workCanvas.getContext('2d', { willReadFrequently: true });
+      ctx.fillStyle = '#080a0e';
+      ctx.fillRect(0, 0, w, h);
+
+      ctx.save();
+      ctx.translate(w / 2, h / 2);
+      ctx.rotate((state.rotationDeg * Math.PI) / 180);
+      ctx.drawImage(state.sourceImage, -w / 2, -h / 2, w, h);
+      ctx.restore();
+    }
+
+    function renderImageCanvas() {
+      if (!state.workCanvas.width) return;
+      const w = state.workCanvas.width;
+      const h = state.workCanvas.height;
+      if (dom.imageCanvas.width !== w || dom.imageCanvas.height !== h) {
+        dom.imageCanvas.width = w;
+        dom.imageCanvas.height = h;
+      }
+      const ctx = dom.imageCanvas.getContext('2d');
+      ctx.clearRect(0, 0, w, h);
+      ctx.drawImage(state.workCanvas, 0, 0);
+
+      if (state.mode === 'ruler') {
+        drawManualRuler(ctx, state.rulerMax, '#e05252', 'PPmáx', w, h);
+        drawManualRuler(ctx, state.rulerMin, '#5b8fd9', 'PPmín', w, h);
+        return;
+      }
+
+      const rx = Math.round(state.roi.x * w);
+      const ry = Math.round(state.roi.y * h);
+      const rw = Math.round(state.roi.w * w);
+      const rh = Math.round(state.roi.h * h);
+
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.56)';
+      ctx.fillRect(0, 0, w, ry);
+      ctx.fillRect(0, ry + rh, w, h - (ry + rh));
+      ctx.fillRect(0, ry, rx, rh);
+      ctx.fillRect(rx + rw, ry, w - (rx + rw), rh);
+
+      if (state.showOverlay && state.analysis && state.analysis.rawTraceY) {
+        const trace = state.analysis.rawTraceY;
+        ctx.save();
+        ctx.strokeStyle = '#f8fafc';
+        ctx.lineWidth = Math.max(2, w / 460);
+        ctx.beginPath();
+        for (let i = 0; i < trace.length; i++) {
+          const px = rx + i;
+          const py = ry + (rh - trace[i]);
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+
+        const maxB = state.analysis.maxBeat;
+        const minB = state.analysis.minBeat;
+        if (maxB) drawBeatCaliper(ctx, rx + maxB.peakIdx, ry + (rh - maxB.peakVal), ry + (rh - maxB.baseAtPk), '#ef4444', 'PPmáx', w);
+        if (minB) drawBeatCaliper(ctx, rx + minB.peakIdx, ry + (rh - minB.peakVal), ry + (rh - minB.baseAtPk), '#60a5fa', 'PPmín', w);
+        ctx.restore();
+      }
+
+      ctx.strokeStyle = '#e2e8f0';
+      ctx.lineWidth = Math.max(2, w / 420);
+      ctx.setLineDash([8, 5]);
+      ctx.strokeRect(rx, ry, rw, rh);
+      ctx.setLineDash([]);
+
+      // Larger touch-friendly corner handles
+      const handleSize = Math.max(14, Math.round(w / 65));
+      ctx.fillStyle = '#f1f5f9';
+      for (const [cx, cy] of [[rx, ry], [rx + rw, ry], [rx, ry + rh], [rx + rw, ry + rh]]) {
+        ctx.fillRect(cx - handleSize / 2, cy - handleSize / 2, handleSize, handleSize);
+      }
+    }
+
+    function drawBeatCaliper(ctx, x, yTop, yBot, color, label, w) {
+      ctx.save();
+      const lw = Math.max(2.5, w / 340);
+      ctx.strokeStyle = color;
+      ctx.fillStyle = color;
+      ctx.lineWidth = lw;
+      ctx.beginPath();
+      ctx.moveTo(x, yTop);
+      ctx.lineTo(x, yBot);
+      ctx.stroke();
+
+      const tick = Math.max(8, w / 95);
+      ctx.beginPath();
+      ctx.moveTo(x - tick, yTop); ctx.lineTo(x + tick, yTop);
+      ctx.moveTo(x - tick, yBot); ctx.lineTo(x + tick, yBot);
+      ctx.stroke();
+
+      const fontSize = Math.max(12, Math.round(w / 62));
+      ctx.font = `600 ${fontSize}px JetBrains Mono, monospace`;
+      const tw = ctx.measureText(label).width;
+      const tagY = Math.max(fontSize + 10, yTop - 10);
+      ctx.fillStyle = 'rgba(13, 16, 21, 0.9)';
+      ctx.fillRect(x - tw / 2 - 5, tagY - fontSize - 2, tw + 10, fontSize + 7);
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1.2;
+      ctx.strokeRect(x - tw / 2 - 5, tagY - fontSize - 2, tw + 10, fontSize + 7);
+      ctx.fillStyle = color;
+      ctx.fillText(label, x - tw / 2, tagY + 1);
+      ctx.restore();
+    }
+
+    function drawManualRuler(ctx, r, color, label, w, h) {
+      const x = r.x * w;
+      const y1 = Math.min(r.y1, r.y2) * h;
+      const y2 = Math.max(r.y1, r.y2) * h;
+      drawBeatCaliper(ctx, x, y1, y2, color, `${label}`, w);
+    }
+
+    let dragState = null;
+
+    function getCanvasNormCoords(evt) {
+      const rect = dom.imageCanvas.getBoundingClientRect();
+      const pt = evt.touches ? evt.touches[0] : evt;
+      return {
+        nx: Math.max(0, Math.min(1, (pt.clientX - rect.left) / rect.width)),
+        ny: Math.max(0, Math.min(1, (pt.clientY - rect.top) / rect.height))
+      };
+    }
+
+    function hitTestRoi(nx, ny) {
+      const { x, y, w, h } = state.roi;
+      const tol = 0.06; // generous touch hit zone for mobile fingers
+      const nearL = Math.abs(nx - x) < tol;
+      const nearR = Math.abs(nx - (x + w)) < tol;
+      const nearT = Math.abs(ny - y) < tol;
+      const nearB = Math.abs(ny - (y + h)) < tol;
+      if (nearL && nearT) return 'nw';
+      if (nearR && nearT) return 'ne';
+      if (nearL && nearB) return 'sw';
+      if (nearR && nearB) return 'se';
+      if (nx > x && nx < x + w && ny > y && ny < y + h) return 'move';
+      return 'new';
+    }
+
+    function onPointerDown(evt) {
+      if (!state.workCanvas.width) return;
+      evt.preventDefault();
+      const { nx, ny } = getCanvasNormCoords(evt);
+
+      if (state.eyedropperActive) {
+        const px = Math.min(state.workCanvas.width - 1, Math.max(0, Math.round(nx * state.workCanvas.width)));
+        const py = Math.min(state.workCanvas.height - 1, Math.max(0, Math.round(ny * state.workCanvas.height)));
+        const ctx = state.workCanvas.getContext('2d');
+        const data = ctx.getImageData(Math.max(0, px - 2), Math.max(0, py - 2), 5, 5).data;
+        const cIdx = 12 * 4;
+        const picked = [data[cIdx], data[cIdx + 1], data[cIdx + 2]];
+        state.customRgb = picked;
+        state.colorMode = 'custom';
+        state.eyedropperActive = false;
+        dom.eyedropperHint.classList.add('hidden');
+        dom.eyedropperBtn.classList.remove('btn-active');
+        dom.customColorSwatch.style.backgroundColor = `rgb(${picked[0]},${picked[1]},${picked[2]})`;
+        dom.customColorSwatch.classList.remove('hidden');
+        setActiveColorPill('custom');
+        showToast('Color muestreado');
+        runPipeline();
+        return;
+      }
+
+      if (state.mode === 'ruler') {
+        const target = state.activeRuler === 'max' ? state.rulerMax : state.rulerMin;
+        target.x = nx;
+        target.y1 = ny;
+        target.y2 = ny;
+        dragState = { mode: 'ruler', target };
+        renderImageCanvas();
+        return;
+      }
+
+      dragState = {
+        mode: hitTestRoi(nx, ny),
+        startNx: nx,
+        startNy: ny,
+        orig: { ...state.roi }
+      };
+    }
+
+    function onPointerMove(evt) {
+      if (!dragState) return;
+      evt.preventDefault();
+      const { nx, ny } = getCanvasNormCoords(evt);
+
+      if (dragState.mode === 'ruler') {
+        dragState.target.y2 = ny;
+        renderImageCanvas();
+        computeManualRulerVpp();
+        return;
+      }
+
+      const dx = nx - dragState.startNx;
+      const dy = ny - dragState.startNy;
+      const o = dragState.orig;
+      const minSize = 0.06;
+
+      if (dragState.mode === 'new') {
+        const x = Math.min(dragState.startNx, nx);
+        const y = Math.min(dragState.startNy, ny);
+        const w = Math.max(minSize, Math.abs(nx - dragState.startNx));
+        const h = Math.max(minSize, Math.abs(ny - dragState.startNy));
+        state.roi = { x, y, w: Math.min(1 - x, w), h: Math.min(1 - y, h) };
+      } else if (dragState.mode === 'move') {
+        state.roi = {
+          ...o,
+          x: Math.max(0, Math.min(1 - o.w, o.x + dx)),
+          y: Math.max(0, Math.min(1 - o.h, o.y + dy))
+        };
+      } else {
+        let x1 = o.x, y1 = o.y, x2 = o.x + o.w, y2 = o.y + o.h;
+        if (dragState.mode.includes('w')) x1 = Math.max(0, Math.min(x2 - minSize, nx));
+        if (dragState.mode.includes('e')) x2 = Math.min(1, Math.max(x1 + minSize, nx));
+        if (dragState.mode.includes('n')) y1 = Math.max(0, Math.min(y2 - minSize, ny));
+        if (dragState.mode.includes('s')) y2 = Math.min(1, Math.max(y1 + minSize, ny));
+        state.roi = { x: x1, y: y1, w: x2 - x1, h: y2 - y1 };
+      }
+      renderImageCanvas();
+    }
+
+    function onPointerUp() {
+      if (!dragState) return;
+      const wasRuler = dragState.mode === 'ruler';
+      dragState = null;
+      if (wasRuler) computeManualRulerVpp();
+      else {
+        state.excludedBeats.clear();
+        runPipeline();
+      }
+    }
+
+    // =========================================================================
+    // SIGNAL EXTRACTION & VPP CALCULATION
+    // =========================================================================
+    function detectBackgroundAndTrace(imgData, w, h) {
+      const data = imgData.data;
+      let lumSum = 0;
+      for (let i = 0; i < data.length; i += 4) {
+        lumSum += 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+      }
+      if (lumSum / Math.max(1, w * h) > 145) {
+        return { rgb: [24, 30, 38], isDarkOnLight: true };
+      }
+
+      const bins = new Map();
+      let brightSum = [0, 0, 0, 0];
+      for (let i = 0; i < data.length; i += 4) {
+        const r = data[i], g = data[i + 1], b = data[i + 2];
+        const maxC = Math.max(r, g, b), minC = Math.min(r, g, b);
+        const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+        const sat = maxC > 0 ? (maxC - minC) / maxC : 0;
+        if (lum > 100) { brightSum[0] += r; brightSum[1] += g; brightSum[2] += b; brightSum[3]++; }
+        if (lum > 70 && sat > 0.28) {
+          const key = `${r >> 4},${g >> 4},${b >> 4}`;
+          const prev = bins.get(key) || { w: 0, r: 0, g: 0, b: 0 };
+          const wt = sat * lum;
+          prev.w += wt; prev.r += r * wt; prev.g += g * wt; prev.b += b * wt;
+          bins.set(key, prev);
+        }
+      }
+      let best = null;
+      for (const v of bins.values()) if (!best || v.w > best.w) best = v;
+      if (best && best.w > 0) {
+        return { rgb: [Math.round(best.r / best.w), Math.round(best.g / best.w), Math.round(best.b / best.w)], isDarkOnLight: false };
+      }
+      if (brightSum[3] > 0) {
+        return { rgb: [Math.round(brightSum[0] / brightSum[3]), Math.round(brightSum[1] / brightSum[3]), Math.round(brightSum[2] / brightSum[3])], isDarkOnLight: false };
+      }
+      return { rgb: [224, 68, 68], isDarkOnLight: false };
+    }
+
+    function extractWaveformFromRoi() {
+      const w = state.workCanvas.width, h = state.workCanvas.height;
+      const rx = Math.max(0, Math.round(state.roi.x * w));
+      const ry = Math.max(0, Math.round(state.roi.y * h));
+      const rw = Math.max(20, Math.min(w - rx, Math.round(state.roi.w * w)));
+      const rh = Math.max(20, Math.min(h - ry, Math.round(state.roi.h * h)));
+
+      const ctx = state.workCanvas.getContext('2d', { willReadFrequently: true });
+      const imgData = ctx.getImageData(rx, ry, rw, rh);
+      const data = imgData.data;
+
+      let targetRgb, isDarkOnLight;
+      if (state.colorMode === 'auto') {
+        const det = detectBackgroundAndTrace(imgData, rw, rh);
+        targetRgb = det.rgb; isDarkOnLight = det.isDarkOnLight;
+      } else if (state.colorMode === 'dark') {
+        targetRgb = COLOR_PRESETS.dark; isDarkOnLight = true;
+      } else if (state.colorMode === 'custom') {
+        targetRgb = state.customRgb;
+        isDarkOnLight = (0.299 * targetRgb[0] + 0.587 * targetRgb[1] + 0.114 * targetRgb[2]) < 95;
+      } else {
+        targetRgb = COLOR_PRESETS[state.colorMode] || COLOR_PRESETS.red;
+        isDarkOnLight = false;
+      }
+
+      dom.detectedColorBadge.textContent = isDarkOnLight ? 'Papel' : `RGB(${targetRgb.join(',')})`;
+
+      const isNeutral = Math.max(...targetRgb) - Math.min(...targetRgb) < 35;
+      const scores = new Float32Array(rw * rh);
+      let maxScore = 0;
+
+      for (let y = 0; y < rh; y++) {
+        for (let x = 0; x < rw; x++) {
+          const idx = (y * rw + x) * 4;
+          const r = data[idx], g = data[idx + 1], b = data[idx + 2];
+          const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+          const dr = (r - targetRgb[0]) / 255;
+          const dg = (g - targetRgb[1]) / 255;
+          const db = (b - targetRgb[2]) / 255;
+          const dist = Math.sqrt(dr * dr + dg * dg + db * db) / Math.sqrt(3);
+          const colorSim = Math.max(0, 1 - dist * (isNeutral ? 1.6 : 2.1));
+          const lumWeight = isDarkOnLight ? Math.pow(1 - lum, 1.1) : Math.pow(lum, 0.75);
+          const s = colorSim * lumWeight;
+          scores[y * rw + x] = s;
+          if (s > maxScore) maxScore = s;
+        }
+      }
+
+      const thresh = Math.max(0.08, maxScore * (0.14 + 0.58 * (1 - state.sensitivity / 100)));
+      const rawY = new Float64Array(rw);
+      const valid = new Uint8Array(rw);
+      let validCount = 0;
+
+      for (let x = 0; x < rw; x++) {
+        let bestSum = 0, bestWY = 0, curSum = 0, curWY = 0;
+        for (let y = 0; y < rh; y++) {
+          const s = scores[y * rw + x];
+          if (s >= thresh) { curSum += s; curWY += y * s; }
+          else {
+            if (curSum > bestSum) { bestSum = curSum; bestWY = curWY; }
+            curSum = 0; curWY = 0;
+          }
+        }
+        if (curSum > bestSum) { bestSum = curSum; bestWY = curWY; }
+        if (bestSum > 0) { rawY[x] = rh - (bestWY / bestSum); valid[x] = 1; validCount++; }
+        else { rawY[x] = NaN; valid[x] = 0; }
+      }
+
+      if (validCount / rw < 0.15) {
+        return { error: 'No se detectó la curva en el recuadro. Abrí Ajustes de detección o cambiá a Regla manual.' };
+      }
+
+      let firstV = -1, lastV = -1;
+      for (let x = 0; x < rw; x++) if (valid[x]) { if (firstV === -1) firstV = x; lastV = x; }
+      for (let x = 0; x < firstV; x++) rawY[x] = rawY[firstV];
+      for (let x = lastV + 1; x < rw; x++) rawY[x] = rawY[lastV];
+      let prevV = firstV;
+      for (let x = firstV + 1; x <= lastV; x++) {
+        if (valid[x]) {
+          if (x - prevV > 1) {
+            const y0 = rawY[prevV], y1 = rawY[x];
+            for (let k = prevV + 1; k < x; k++) rawY[k] = y0 + ((y1 - y0) * (k - prevV)) / (x - prevV);
+          }
+          prevV = x;
+        }
+      }
+
+      return { rawTraceY: smoothSignal(rawY, state.smoothWindow) };
+    }
+
+    function smoothSignal(arr, win) {
+      const n = arr.length;
+      if (win <= 1) return Float64Array.from(arr);
+      const half = Math.floor(win / 2);
+      const out = new Float64Array(n);
+      for (let i = 0; i < n; i++) {
+        let sum = 0, wSum = 0;
+        for (let k = -half; k <= half; k++) {
+          const j = Math.max(0, Math.min(n - 1, i + k));
+          const wt = half + 1 - Math.abs(k);
+          sum += arr[j] * wt; wSum += wt;
+        }
+        out[i] = sum / wSum;
+      }
+      return out;
+    }
+
+    function mean(arr) {
+      let s = 0;
+      for (let i = 0; i < arr.length; i++) s += arr[i];
+      return arr.length ? s / arr.length : 0;
+    }
+
+    function std(arr, m) {
+      if (arr.length < 2) return 0;
+      const mu = m !== undefined ? m : mean(arr);
+      let s = 0;
+      for (let i = 0; i < arr.length; i++) { const d = arr[i] - mu; s += d * d; }
+      return Math.sqrt(s / (arr.length - 1));
+    }
+
+    function estimatePeriodAutocorr(sig) {
+      const n = sig.length, mu = mean(sig);
+      const centered = new Float64Array(n);
+      let var0 = 0;
+      for (let i = 0; i < n; i++) { centered[i] = sig[i] - mu; var0 += centered[i] * centered[i]; }
+      if (var0 < 1e-6) return Math.round(n / 6);
+      const minLag = Math.max(12, Math.round(n * 0.035));
+      const maxLag = Math.min(Math.round(n * 0.45), n - 10);
+      let bestLag = Math.round(n / 6), bestCorr = -Infinity, passedZero = false;
+      for (let lag = minLag; lag <= maxLag; lag++) {
+        let c = 0;
+        for (let i = 0; i < n - lag; i++) c += centered[i] * centered[i + lag];
+        c /= var0;
+        if (c < 0.15) passedZero = true;
+        if (passedZero && c > bestCorr) { bestCorr = c; bestLag = lag; }
+      }
+      return bestLag;
+    }
+
+    function analyzeVpp(extracted) {
+      if (extracted.error) return extracted;
+      const sig = extracted.rawTraceY, n = sig.length;
+      const baseline = smoothSignal(sig, Math.min(Math.max(31, Math.round(n * 0.18) | 1), 121));
+      const detrended = new Float64Array(n);
+      const baseMean = mean(baseline);
+      for (let i = 0; i < n; i++) detrended[i] = sig[i] - baseline[i] + baseMean;
+
+      const sigStd = std(sig);
+      if (sigStd < 1.2) return { error: 'La curva seleccionada parece plana. Encuadrá solo la onda de presión arterial.' };
+
+      const estPeriod = estimatePeriodAutocorr(detrended);
+      const minDist = Math.max(10, Math.round(estPeriod * 0.58));
+      const win = Math.max(3, Math.round(estPeriod * 0.12));
+
+      const cand = [];
+      for (let i = win; i < n - win; i++) {
+        let isMax = true;
+        for (let k = i - win; k <= i + win; k++) if (detrended[k] > detrended[i]) { isMax = false; break; }
+        if (isMax && detrended[i] > baseMean + 0.15 * sigStd) cand.push(i);
+      }
+
+      const peaks = [];
+      for (const p of cand) {
+        if (!peaks.length || p - peaks[peaks.length - 1] >= minDist) peaks.push(p);
+        else if (detrended[p] > detrended[peaks[peaks.length - 1]]) peaks[peaks.length - 1] = p;
+      }
+      if (peaks.length < 2) return { error: 'Se detectaron menos de 2 latidos. Ampliá el recuadro o pasá a Regla manual.' };
+
+      const feet = [];
+      for (let i = 0; i < peaks.length; i++) {
+        const s0 = i === 0 ? Math.max(0, peaks[0] - Math.round(estPeriod * 0.55)) : peaks[i - 1];
+        let minIdx = s0, minVal = Infinity;
+        for (let j = s0; j <= peaks[i]; j++) if (sig[j] < minVal) { minVal = sig[j]; minIdx = j; }
+        feet.push(minIdx);
+      }
+      const lastS = peaks[peaks.length - 1];
+      const lastE = Math.min(n - 1, lastS + Math.round(estPeriod * 0.85));
+      let trailIdx = lastS, trailVal = Infinity;
+      for (let j = lastS; j <= lastE; j++) if (sig[j] < trailVal) { trailVal = sig[j]; trailIdx = j; }
+      feet.push(trailIdx);
+
+      const beats = [];
+      for (let i = 0; i < peaks.length; i++) {
+        const f0 = feet[i], pk = peaks[i], f1 = feet[i + 1];
+        if (pk <= f0 + 2 || f1 <= pk + 2) continue;
+        const baseAtPk = sig[f0] + ((sig[f1] - sig[f0]) * (pk - f0)) / (f1 - f0);
+        const pp = sig[pk] - baseAtPk;
+        if (pp <= 1.0) continue;
+        beats.push({ index: beats.length + 1, footIdx: f0, peakIdx: pk, peakVal: sig[pk], baseAtPk, pp });
+      }
+      if (beats.length < 2) return { error: 'No se lograron segmentar al menos 2 latidos completos.' };
+
+      const active = beats.filter(b => !state.excludedBeats.has(b.index));
+      const pool = active.length >= 2 ? active : beats;
+      let maxBeat = pool[0], minBeat = pool[0];
+      for (const b of pool) {
+        if (b.pp > maxBeat.pp) maxBeat = b;
+        if (b.pp < minBeat.pp) minBeat = b;
+      }
+      const vpp = ((maxBeat.pp - minBeat.pp) / ((maxBeat.pp + minBeat.pp) / 2)) * 100;
+
+      return { rawTraceY: sig, beats, maxBeat, minBeat, ppMax: maxBeat.pp, ppMin: minBeat.pp, vpp };
+    }
+
+    // =========================================================================
+    // UI UPDATES
+    // =========================================================================
+    function updateValidityStatus() {
+      const count = (dom.chkSinus.checked ? 1 : 0) + (dom.chkVt.checked ? 1 : 0) + (dom.chkNoSpont.checked ? 1 : 0);
+      dom.validityBadge.textContent = `${count} / 3`;
+      if (count === 3) {
+        dom.validityBadge.className = 'font-mono text-xs font-semibold text-[#79c298]';
+        dom.validitySummary.textContent = 'Condiciones de validez cumplidas: parámetro interpretable.';
+        dom.validitySummary.className = 'border-t border-[#262c38] pt-2 text-[11px] leading-snug text-[#79c298]';
+      } else {
+        dom.validityBadge.className = 'font-mono text-xs text-[#c99b52]';
+        dom.validitySummary.textContent = 'Deben cumplirse las 3 condiciones para interpretar la VPP de forma confiable.';
+        dom.validitySummary.className = 'border-t border-[#262c38] pt-2 text-[11px] leading-snug text-[#8d97a6]';
+      }
+    }
+
+    function renderVppNumbers(ppMax, ppMin, maxSub, minSub) {
+      if (!isFinite(ppMax) || !isFinite(ppMin) || ppMax <= 0 || ppMin <= 0) {
+        dom.vppBigValue.textContent = '—';
+        dom.ppMaxReadout.textContent = '—';
+        dom.ppMinReadout.textContent = '—';
+        dom.formulaSubstituted.textContent = 'VPP = (PPmáx − PPmín) / [(PPmáx + PPmín) / 2] × 100';
+        return;
+      }
+      const hi = Math.max(ppMax, ppMin), lo = Math.min(ppMax, ppMin);
+      const avg = (hi + lo) / 2;
+      const vpp = ((hi - lo) / avg) * 100;
+
+      dom.vppBigValue.textContent = `${vpp.toFixed(1)}%`;
+      dom.ppMaxReadout.textContent = `${hi.toFixed(1)} px`;
+      dom.ppMaxSub.textContent = maxSub;
+      dom.ppMinReadout.textContent = `${lo.toFixed(1)} px`;
+      dom.ppMinSub.textContent = minSub;
+      dom.formulaSubstituted.textContent = `(${hi.toFixed(1)} − ${lo.toFixed(1)}) / ${avg.toFixed(1)} × 100 = ${vpp.toFixed(1)}%`;
+
+      if (vpp >= 13) {
+        dom.vppCategoryBadge.textContent = '≥ 13% · Respondedor';
+        dom.vppCategoryBadge.className = 'rounded border border-[#2f5e46] bg-[#162920] px-2.5 py-1 text-[11px] font-medium text-[#79c298]';
+        dom.vppInterpretation.textContent = 'Compatible con paciente respondedor a fluidos (si cumple las 3 condiciones de validez).';
+      } else if (vpp >= 9) {
+        dom.vppCategoryBadge.textContent = '9–13% · Zona gris';
+        dom.vppCategoryBadge.className = 'rounded border border-[#705629] bg-[#261f14] px-2.5 py-1 text-[11px] font-medium text-[#d9b26f]';
+        dom.vppInterpretation.textContent = 'Zona gris (9–13%): valor intermedio, considerar otra prueba dinámica.';
+      } else {
+        dom.vppCategoryBadge.textContent = '< 9% · No respondedor';
+        dom.vppCategoryBadge.className = 'rounded border border-[#3a4354] bg-[#1d222c] px-2.5 py-1 text-[11px] font-medium text-[#a3aebf]';
+        dom.vppInterpretation.textContent = 'Por debajo del umbral de 13%: baja probabilidad de respuesta a volumen.';
+      }
+    }
+
+    function computeManualRulerVpp() {
+      const h = state.workCanvas.height || 500;
+      const p1 = Math.abs(state.rulerMax.y2 - state.rulerMax.y1) * h;
+      const p2 = Math.abs(state.rulerMin.y2 - state.rulerMin.y1) * h;
+      const hi = Math.max(p1, p2), lo = Math.min(p1, p2);
+      state.analysis = {
+        manual: true,
+        ppMax: hi,
+        ppMin: lo,
+        vpp: (hi + lo) > 0 ? ((hi - lo) / ((hi + lo) / 2)) * 100 : NaN
+      };
+      renderVppNumbers(p1, p2, 'Regla roja', 'Regla azul');
+    }
+
+    function renderAutoResults(res) {
+      if (res.error) {
+        dom.vppBigValue.textContent = '—';
+        dom.vppCategoryBadge.textContent = 'Sin señal';
+        dom.vppCategoryBadge.className = 'rounded border border-[#6b3434] bg-[#261616] px-2.5 py-1 text-[11px] font-medium text-[#e08b8b]';
+        dom.vppInterpretation.textContent = res.error;
+        dom.ppMaxReadout.textContent = '—';
+        dom.ppMinReadout.textContent = '—';
+        dom.beatChips.innerHTML = '';
+        return;
+      }
+
+      renderVppNumbers(res.ppMax, res.ppMin, `Latido #${res.maxBeat.index}`, `Latido #${res.minBeat.index}`);
+      dom.includeAllBeatsBtn.classList.toggle('hidden', state.excludedBeats.size === 0);
+
+      dom.beatChips.innerHTML = res.beats.map(b => {
+        const excluded = state.excludedBeats.has(b.index);
+        const isMax = !excluded && b.index === res.maxBeat.index;
+        const isMin = !excluded && b.index === res.minBeat.index;
+        let cls = 'border-[#333c4d] bg-[#1c212c] text-[#b4becd]';
+        if (excluded) cls = 'border-[#2a303c] bg-[#12151c] text-[#566070] line-through';
+        else if (isMax) cls = 'border-[#9e4747] bg-[#2a191b] text-[#e88b8b] font-semibold';
+        else if (isMin) cls = 'border-[#466ea3] bg-[#182231] text-[#8ab4eb] font-semibold';
+        return `<button type="button" data-beat="${b.index}" class="beat-chip rounded border px-2 py-1 font-mono text-[11px] ${cls}">#${b.index}: ${b.pp.toFixed(0)}px</button>`;
+      }).join('');
+
+      dom.beatChips.querySelectorAll('.beat-chip').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const idx = Number(btn.dataset.beat);
+          if (state.excludedBeats.has(idx)) state.excludedBeats.delete(idx);
+          else {
+            if (res.beats.length - state.excludedBeats.size <= 2) {
+              showToast('Se necesitan al menos 2 latidos activos.');
+              return;
+            }
+            state.excludedBeats.add(idx);
+          }
+          runPipeline();
+        });
+      });
+    }
+
+    function runPipeline() {
+      if (!state.sourceImage) return;
+      updateWorkCanvas();
+      if (state.mode === 'ruler') {
+        renderImageCanvas();
+        computeManualRulerVpp();
+        return;
+      }
+      const extracted = extractWaveformFromRoi();
+      const analysis = analyzeVpp(extracted);
+      state.analysis = analysis;
+      renderImageCanvas();
+      renderAutoResults(analysis);
+    }
+
+    function setMode(newMode) {
+      state.mode = newMode;
+      const isAuto = newMode === 'auto';
+      dom.modeAutoBtn.classList.toggle('btn-active', isAuto);
+      dom.modeRulerBtn.classList.toggle('btn-active', !isAuto);
+      dom.rulerControls.classList.toggle('hidden', isAuto);
+      dom.rulerControls.classList.toggle('grid', !isAuto);
+      dom.tuningDrawer.classList.toggle('hidden', !isAuto);
+      dom.beatsSection.classList.toggle('hidden', !isAuto);
+      dom.modeHint.textContent = isAuto
+        ? 'Arrastrá con el dedo sobre la onda para encuadrar la curva de presión arterial.'
+        : 'Elegí PPmáx o PPmín y arrastrá verticalmente de pie diastólico a pico sistólico.';
+      runPipeline();
+    }
+
+    function setActiveColorPill(mode) {
+      document.querySelectorAll('.color-pill').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.color === mode);
+      });
+    }
+
+    function loadImageFile(file) {
+      if (!file || !file.type.startsWith('image/')) {
+        showToast('Seleccioná una imagen válida.');
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const img = new Image();
+        img.onload = () => {
+          state.sourceImage = img;
+          state.rotationDeg = 0;
+          dom.rotateSlider.value = 0;
+          dom.rotateVal.textContent = '0.0°';
+          state.roi = { x: 0.06, y: 0.30, w: 0.88, h: 0.38 };
+          state.colorMode = 'auto';
+          state.excludedBeats.clear();
+          setActiveColorPill('auto');
+          dom.emptyState.classList.add('hidden');
+          dom.workspace.classList.remove('hidden');
+          runPipeline();
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    // =========================================================================
+    // EVENT LISTENERS
+    // =========================================================================
+    dom.cameraInput.addEventListener('change', (e) => {
+      if (e.target.files && e.target.files[0]) loadImageFile(e.target.files[0]);
+      e.target.value = '';
+    });
+
+    dom.galleryInput.addEventListener('change', (e) => {
+      if (e.target.files && e.target.files[0]) loadImageFile(e.target.files[0]);
+      e.target.value = '';
+    });
+
+    window.addEventListener('paste', (e) => {
+      const items = e.clipboardData && e.clipboardData.items;
+      if (!items) return;
+      for (const item of items) {
+        if (item.type.startsWith('image/')) {
+          loadImageFile(item.getAsFile());
+          break;
+        }
+      }
+    });
+
+    dom.modeAutoBtn.addEventListener('click', () => setMode('auto'));
+    dom.modeRulerBtn.addEventListener('click', () => setMode('ruler'));
+
+    dom.pickMaxBtn.addEventListener('click', () => {
+      state.activeRuler = 'max';
+      dom.pickMaxBtn.classList.add('btn-active');
+      dom.pickMinBtn.classList.remove('btn-active');
+    });
+    dom.pickMinBtn.addEventListener('click', () => {
+      state.activeRuler = 'min';
+      dom.pickMinBtn.classList.add('btn-active');
+      dom.pickMaxBtn.classList.remove('btn-active');
+    });
+
+    dom.resetBtn.addEventListener('click', () => {
+      state.excludedBeats.clear();
+      state.roi = { x: 0.06, y: 0.30, w: 0.88, h: 0.38 };
+      state.rulerMax = { x: 0.30, y1: 0.32, y2: 0.64 };
+      state.rulerMin = { x: 0.65, y1: 0.40, y2: 0.62 };
+      runPipeline();
+    });
+
+    dom.includeAllBeatsBtn.addEventListener('click', () => {
+      state.excludedBeats.clear();
+      runPipeline();
+    });
+
+    dom.toggleOverlayBtn.addEventListener('click', () => {
+      state.showOverlay = !state.showOverlay;
+      dom.toggleOverlayBtn.classList.toggle('btn-active', state.showOverlay);
+      renderImageCanvas();
+    });
+
+    dom.eyedropperBtn.addEventListener('click', () => {
+      state.eyedropperActive = !state.eyedropperActive;
+      dom.eyedropperHint.classList.toggle('hidden', !state.eyedropperActive);
+      dom.eyedropperBtn.classList.toggle('btn-active', state.eyedropperActive);
+    });
+
+    document.querySelectorAll('.color-pill').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.colorMode = btn.dataset.color;
+        setActiveColorPill(state.colorMode);
+        runPipeline();
+      });
+    });
+
+    dom.sensitivitySlider.addEventListener('input', (e) => {
+      state.sensitivity = Number(e.target.value);
+      dom.sensitivityVal.textContent = `${state.sensitivity}%`;
+      runPipeline();
+    });
+
+    dom.smoothSlider.addEventListener('input', (e) => {
+      state.smoothWindow = Number(e.target.value);
+      dom.smoothVal.textContent = `${state.smoothWindow} px`;
+      runPipeline();
+    });
+
+    dom.rotateSlider.addEventListener('input', (e) => {
+      state.rotationDeg = Number(e.target.value);
+      dom.rotateVal.textContent = `${state.rotationDeg.toFixed(1)}°`;
+      runPipeline();
+    });
+
+    dom.chkSinus.addEventListener('change', updateValidityStatus);
+    dom.chkVt.addEventListener('change', updateValidityStatus);
+    dom.chkNoSpont.addEventListener('change', updateValidityStatus);
+
+    dom.imageCanvas.addEventListener('mousedown', onPointerDown);
+    window.addEventListener('mousemove', onPointerMove);
+    window.addEventListener('mouseup', onPointerUp);
+    dom.imageCanvas.addEventListener('touchstart', onPointerDown, { passive: false });
+    window.addEventListener('touchmove', onPointerMove, { passive: false });
+    window.addEventListener('touchend', onPointerUp);
+
+    dom.copyResultBtn.addEventListener('click', () => {
+      if (!state.analysis || state.analysis.error || !isFinite(state.analysis.vpp)) {
+        showToast('Todavía no hay una VPP calculada.');
+        return;
+      }
+      const a = state.analysis;
+      const conds = [
+        `Sinusal: ${dom.chkSinus.checked ? 'Sí' : 'No conf.'}`,
+        `Vt 8–10 mL/kg: ${dom.chkVt.checked ? 'Sí' : 'No conf.'}`,
+        `Sin vent. espont.: ${dom.chkNoSpont.checked ? 'Sí' : 'No conf.'}`
+      ].join(' | ');
+      const interp = a.vpp >= 13 ? 'Respondedor (≥13%)' : a.vpp >= 9 ? 'Zona gris (9–13%)' : 'No respondedor (<9%)';
+      const text = `VPP: ${a.vpp.toFixed(1)}% (${interp}) — PPmáx ${a.ppMax.toFixed(1)}px / PPmín ${a.ppMin.toFixed(1)}px\nValidez: ${conds}`;
+
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => showToast('Copiado al portapapeles')).catch(() => fallbackCopy(text));
+      } else {
+        fallbackCopy(text);
+      }
+    });
+
+    function fallbackCopy(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+      showToast('Copiado al portapapeles');
+    }
+
+    updateValidityStatus();
+  </script>
+</body>
+</html>
