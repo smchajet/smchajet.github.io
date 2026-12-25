@@ -1,0 +1,2616 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Pulso PLR">
+  <meta name="theme-color" content="#0E1116">
+  <title>Pulso PLR — Monitor PPG de Dedo</title>
+  <style>
+    /* ==========================================================================
+       SISTEMA DE DISEÑO — INSTRUMENTO CLÍNICO NOCTURNO (MINIMALISTA / iOS PWA)
+       ========================================================================== */
+    :root {
+      --bg-page: #0E1116;
+      --bg-card: #161B22;
+      --bg-subtle: #1C2128;
+      --bg-canvas: #12161D;
+      --border: #262C36;
+      --border-strong: #363E4A;
+
+      --text-primary: #E6EDF3;
+      --text-secondary: #8B949E;
+      --text-muted: #6E7681;
+
+      --red-ppg: #F85149;
+      --red-bg: rgba(248, 81, 73, 0.13);
+      --red-border: rgba(248, 81, 73, 0.38);
+
+      --blue-accent: #58A6FF;
+      --blue-btn: #2F81F7;
+      --blue-bg: rgba(88, 166, 255, 0.13);
+      --blue-border: rgba(88, 166, 255, 0.38);
+
+      --green-ok: #3FB950;
+      --green-bg: rgba(63, 185, 80, 0.13);
+      --green-border: rgba(63, 185, 80, 0.38);
+
+      --amber-warn: #D29922;
+      --amber-bg: rgba(210, 153, 34, 0.13);
+      --amber-border: rgba(210, 153, 34, 0.38);
+
+      --radius-lg: 12px;
+      --radius-md: 8px;
+      --radius-sm: 6px;
+      --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      background-color: var(--bg-page);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      line-height: 1.4;
+      min-height: 100vh;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    body {
+      padding-top: env(safe-area-inset-top, 0px);
+      padding-bottom: calc(28px + env(safe-area-inset-bottom, 0px));
+    }
+
+    .tabular {
+      font-variant-numeric: tabular-nums;
+    }
+
+    .app-container {
+      width: 100%;
+      max-width: 640px;
+      margin: 0 auto;
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 12px;
+    }
+
+    /* ==========================================================================
+       1. BARRA SUPERIOR ULTRA-COMPACTA
+       ========================================================================== */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 10px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+    }
+
+    .brand-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .brand-logo {
+      width: 30px;
+      height: 30px;
+      flex-shrink: 0;
+      border-radius: 7px;
+      background: var(--bg-page);
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .brand-text {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .brand-title {
+      font-size: 0.9rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      color: var(--text-primary);
+      line-height: 1.1;
+      white-space: nowrap;
+    }
+
+    .quality-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 0.68rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+      margin-top: 2px;
+    }
+
+    .quality-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--text-muted);
+      flex-shrink: 0;
+    }
+
+    .quality-badge.good { color: var(--green-ok); }
+    .quality-badge.good .quality-dot { background: var(--green-ok); }
+    .quality-badge.warn { color: var(--amber-warn); }
+    .quality-badge.warn .quality-dot { background: var(--amber-warn); }
+    .quality-badge.bad  { color: var(--red-ppg); }
+    .quality-badge.bad  .quality-dot { background: var(--red-ppg); }
+    .quality-badge.sim  { color: var(--blue-accent); }
+    .quality-badge.sim  .quality-dot { background: var(--blue-accent); }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-shrink: 0;
+    }
+
+    .btn-mini {
+      min-height: 34px;
+      padding: 4px 9px;
+      font-size: 0.74rem;
+      font-weight: 600;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      background: var(--bg-subtle);
+      color: var(--text-primary);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      white-space: nowrap;
+    }
+
+    .btn-mini.active-cam {
+      background: var(--red-bg);
+      border-color: var(--red-border);
+      color: var(--red-ppg);
+    }
+
+    .btn-mini.active-torch {
+      background: var(--amber-bg);
+      border-color: var(--amber-border);
+      color: var(--amber-warn);
+    }
+
+    .btn-mini.active-sim {
+      background: var(--blue-bg);
+      border-color: var(--blue-border);
+      color: var(--blue-accent);
+    }
+
+    /* ==========================================================================
+       AVISOS (SIN ALERT NI CONFIRM)
+       ========================================================================== */
+    .notice {
+      display: none;
+      font-size: 0.78rem;
+      padding: 8px 11px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border);
+      line-height: 1.35;
+    }
+
+    .notice.visible { display: block; }
+    .notice.info  { background: var(--blue-bg); border-color: var(--blue-border); color: #A5D6FF; }
+    .notice.warn  { background: var(--amber-bg); border-color: var(--amber-border); color: #E3B341; }
+    .notice.error { background: var(--red-bg); border-color: var(--red-border); color: #FFA198; }
+
+    /* ==========================================================================
+       2. TARJETA PRINCIPAL ARRIBA DE TODO: GRÁFICO PPG EN TIEMPO REAL
+       ========================================================================== */
+    .ppg-hero-card {
+      padding: 10px 12px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .diag-strip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      flex-wrap: wrap;
+      font-size: 0.72rem;
+      color: var(--text-secondary);
+    }
+
+    .diag-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .diag-alert {
+      font-weight: 600;
+    }
+    .diag-alert.ok   { color: var(--green-ok); }
+    .diag-alert.warn { color: var(--amber-warn); }
+    .diag-alert.bad  { color: var(--red-ppg); }
+
+    .channel-switch {
+      display: inline-flex;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 2px;
+      gap: 2px;
+    }
+
+    .ch-btn {
+      min-height: 24px;
+      padding: 2px 8px;
+      font-size: 0.7rem;
+      font-weight: 700;
+      border: none;
+      border-radius: 4px;
+      background: transparent;
+      color: var(--text-secondary);
+      cursor: pointer;
+    }
+
+    .ch-btn.active {
+      background: var(--blue-bg);
+      color: var(--blue-accent);
+    }
+
+    .ppg-canvas-wrap {
+      position: relative;
+      width: 100%;
+      height: 184px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      background: var(--bg-canvas);
+      overflow: hidden;
+    }
+
+    canvas.plot-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* Miniatura circular discreta del video en esquina superior derecha del panel */
+    .cam-pip {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      border: 2px solid var(--border-strong);
+      background: var(--bg-subtle);
+      overflow: hidden;
+      z-index: 4;
+      pointer-events: none;
+    }
+
+    .cam-pip.good { border-color: var(--green-ok); }
+    .cam-pip.warn { border-color: var(--amber-warn); }
+    .cam-pip.bad  { border-color: var(--red-ppg); }
+    .cam-pip.sim  { border-color: var(--blue-accent); }
+
+    #video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .pip-label {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--bg-subtle);
+      font-size: 9px;
+      font-weight: 700;
+      color: var(--text-muted);
+    }
+
+    .pip-label.hidden {
+      opacity: 0;
+    }
+
+    .pip-sim-glow {
+      position: absolute;
+      inset: 0;
+      background: #DC2626;
+      opacity: 0;
+    }
+
+    /* Lectura rápida al pie del gráfico */
+    .quick-readout {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+    }
+
+    .qr-item {
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 6px 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+    }
+
+    .qr-label {
+      font-size: 0.65rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .qr-val {
+      font-size: 1.15rem;
+      font-weight: 800;
+      line-height: 1.1;
+      color: var(--text-primary);
+    }
+
+    .qr-val.c-red  { color: var(--red-ppg); }
+    .qr-val.c-blue { color: var(--blue-accent); }
+    .qr-val.c-green{ color: var(--green-ok); }
+
+    .qr-unit {
+      font-size: 0.65rem;
+      font-weight: 500;
+      color: var(--text-muted);
+      margin-left: 2px;
+    }
+
+    .beat-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--border-strong);
+      transition: transform 0.1s ease, background-color 0.1s ease;
+    }
+
+    .beat-dot.pulse {
+      background: var(--red-ppg);
+      transform: scale(1.45);
+    }
+
+    /* ==========================================================================
+       3. PROTOCOLO PLR MANOS LIBRES (1 TOQUE)
+       ========================================================================== */
+    .plr-card {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .plr-banner {
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-md);
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      transition: border-color 0.2s ease, background-color 0.2s ease;
+    }
+
+    .plr-banner.phase-stabilize { border-color: var(--amber-warn); background: rgba(210, 153, 34, 0.08); }
+    .plr-banner.phase-basal     { border-color: var(--blue-accent); background: rgba(88, 166, 255, 0.08); }
+    .plr-banner.phase-raise     { border-color: var(--amber-warn); background: rgba(210, 153, 34, 0.16); }
+    .plr-banner.phase-plr       { border-color: var(--red-ppg); background: rgba(248, 81, 73, 0.1); }
+    .plr-banner.phase-lower     { border-color: var(--amber-warn); background: rgba(210, 153, 34, 0.16); }
+    .plr-banner.phase-recup     { border-color: var(--green-ok); background: rgba(63, 185, 80, 0.09); }
+    .plr-banner.phase-done      { border-color: var(--green-ok); background: rgba(63, 185, 80, 0.13); }
+
+    .plr-banner-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .plr-phase-tag {
+      font-size: 0.68rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-secondary);
+    }
+
+    .plr-instruction {
+      font-size: 1.08rem;
+      font-weight: 800;
+      color: var(--text-primary);
+      line-height: 1.15;
+    }
+
+    .plr-countdown {
+      font-size: 2.15rem;
+      font-weight: 800;
+      line-height: 1;
+      color: var(--text-primary);
+      min-width: 62px;
+      text-align: right;
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 5px;
+      background: var(--bg-page);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--blue-accent);
+      transition: width 0.25s linear;
+    }
+
+    .plr-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.72rem;
+      color: var(--text-secondary);
+    }
+
+    button, select, input[type="number"] {
+      font-family: var(--font-sans);
+      font-size: 0.85rem;
+      font-weight: 600;
+      min-height: 42px;
+      padding: 8px 12px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-strong);
+      background: var(--bg-subtle);
+      color: var(--text-primary);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      user-select: none;
+    }
+
+    button:disabled, select:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .plr-btn-row {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 8px;
+    }
+
+    .btn-hero {
+      min-height: 50px;
+      font-size: 0.98rem;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+      background: var(--blue-btn);
+      border-color: var(--blue-btn);
+      color: #FFFFFF;
+    }
+
+    .btn-hero.running {
+      background: #B91C1C;
+      border-color: #DC2626;
+    }
+
+    .btn-sound {
+      min-width: 74px;
+      font-size: 0.76rem;
+    }
+
+    .btn-sound.active {
+      background: var(--blue-bg);
+      border-color: var(--blue-border);
+      color: var(--blue-accent);
+    }
+
+    details.config-panel {
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 7px 10px;
+    }
+
+    details.config-panel summary {
+      font-size: 0.76rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+      cursor: pointer;
+      list-style: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    details.config-panel summary::-webkit-details-marker { display: none; }
+
+    .config-body {
+      margin-top: 9px;
+      padding-top: 9px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .field-grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 7px;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .field label {
+      font-size: 0.68rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    .field input, .field select {
+      width: 100%;
+      min-height: 36px;
+      padding: 5px 8px;
+      font-size: 0.8rem;
+      background: var(--bg-card);
+    }
+
+    /* ==========================================================================
+       4. GRILLA COMPACTA DE TODOS LOS PARÁMETROS EN TIEMPO REAL
+       ========================================================================== */
+    .section-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .section-title {
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .section-meta {
+      font-size: 0.71rem;
+      color: var(--text-secondary);
+    }
+
+    .params-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 6px;
+    }
+
+    .param-cell {
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 7px 6px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .param-name {
+      font-size: 0.64rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .param-val {
+      font-size: 0.92rem;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .param-unit {
+      font-size: 0.62rem;
+      color: var(--text-muted);
+    }
+
+    /* ==========================================================================
+       5. COMPARACIÓN DE MORFOLOGÍA (BASAL VS PLR VS RECUPERACIÓN)
+       ========================================================================== */
+    .compare-controls {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 6px;
+    }
+
+    .segmented {
+      display: inline-flex;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 2px;
+      gap: 2px;
+    }
+
+    .seg-btn {
+      min-height: 28px;
+      padding: 3px 9px;
+      font-size: 0.72rem;
+      font-weight: 600;
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      border-radius: 4px;
+    }
+
+    .seg-btn.active {
+      background: var(--blue-bg);
+      color: var(--blue-accent);
+    }
+
+    .checkbox-inline {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 0.72rem;
+      color: var(--text-secondary);
+      cursor: pointer;
+    }
+
+    .legend-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 6px;
+      font-size: 0.71rem;
+      color: var(--text-secondary);
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .legend-swatch {
+      width: 12px;
+      height: 3px;
+      border-radius: 2px;
+    }
+
+    .compare-canvas-wrap {
+      width: 100%;
+      height: 210px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      background: var(--bg-canvas);
+      overflow: hidden;
+    }
+
+    .table-wrap {
+      width: 100%;
+      overflow-x: auto;
+      margin-top: 10px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+    }
+
+    table.compare-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.75rem;
+    }
+
+    .compare-table th, .compare-table td {
+      padding: 6px 8px;
+      text-align: right;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+
+    .compare-table th:first-child, .compare-table td:first-child {
+      text-align: left;
+      color: var(--text-secondary);
+      font-weight: 600;
+    }
+
+    .compare-table thead th {
+      background: var(--bg-subtle);
+      color: var(--text-secondary);
+      font-size: 0.68rem;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+
+    .compare-table tbody tr:last-child td { border-bottom: none; }
+
+    .delta-pos { color: var(--green-ok); font-weight: 700; }
+    .delta-neg { color: var(--red-ppg); font-weight: 700; }
+    .delta-neu { color: var(--text-secondary); font-weight: 600; }
+
+    /* ==========================================================================
+       6. EXPORTACIÓN CSV
+       ========================================================================== */
+    .export-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .footer-note {
+      font-size: 0.7rem;
+      color: var(--text-muted);
+      text-align: center;
+      padding: 2px 6px;
+      line-height: 1.4;
+    }
+
+    @media (max-width: 480px) {
+      .params-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+      .quick-readout {
+        grid-template-columns: repeat(2, 1fr);
+      }
+      .export-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="app-container">
+    <!-- 1. BARRA SUPERIOR ULTRA-COMPACTA -->
+    <header class="topbar">
+      <div class="brand-group">
+        <div class="brand-logo" aria-hidden="true">
+          <!-- Logo SVG: Onda de pulso arterial con escotadura dícrota + estrella simple -->
+          <svg width="24" height="24" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M5 45 L14 45 C17 45 19 42 21 31 L25 14 C26.2 9.5 28.8 9.5 30 15 L34.5 34 C35.5 38 37.8 38.2 39.5 35 L42.5 30 C44 27.5 46.5 27.8 48 31.5 L51.5 41 C52.8 44 54.5 45 59 45" stroke="#F85149" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M49 9 L50.8 14.2 L56 16 L50.8 17.8 L49 23 L47.2 17.8 L42 16 L47.2 14.2 Z" fill="#58A6FF"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <span class="brand-title">Pulso PLR</span>
+          <span id="qualityBadge" class="quality-badge">
+            <span class="quality-dot"></span>
+            <span id="qualityText">Sin dedo</span>
+          </span>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <button id="btnCamera" class="btn-mini" type="button">Cámara</button>
+        <button id="btnTorch" class="btn-mini" type="button" disabled>Flash</button>
+        <button id="btnSim" class="btn-mini" type="button">Sim</button>
+      </div>
+    </header>
+
+    <!-- AVISOS (SIN ALERT NI CONFIRM) -->
+    <div id="noticeBox" class="notice" role="status"></div>
+
+    <!-- 2. PRIMER ELEMENTO PRINCIPAL: GRÁFICO DE PULSO PPG EN TIEMPO REAL -->
+    <section class="card ppg-hero-card" aria-label="Onda PPG en tiempo real">
+      <div class="diag-strip tabular">
+        <div class="diag-left">
+          <span id="diagFpsRG">FPS: 0 · R: -- · G: --</span>
+          <span id="diagAlert" class="diag-alert">Apoyar pulpejo</span>
+        </div>
+        <div class="channel-switch" role="group" aria-label="Canal óptico">
+          <button id="btnChR" class="ch-btn active" type="button">R</button>
+          <button id="btnChG" class="ch-btn" type="button">G</button>
+        </div>
+      </div>
+
+      <div class="ppg-canvas-wrap">
+        <canvas id="ppgCanvas" class="plot-canvas"></canvas>
+        <!-- Miniatura circular discreta de la cámara -->
+        <div id="camPip" class="cam-pip">
+          <video id="video" playsinline webkit-playsinline muted autoplay></video>
+          <div id="pipLabel" class="pip-label">CAM</div>
+          <div id="pipSimGlow" class="pip-sim-glow"></div>
+        </div>
+      </div>
+
+      <div class="quick-readout tabular">
+        <div class="qr-item">
+          <span class="qr-label">FC <span id="beatDot" class="beat-dot"></span></span>
+          <span class="qr-val c-red"><span id="qrHR">--</span><span class="qr-unit">lpm</span></span>
+        </div>
+        <div class="qr-item">
+          <span class="qr-label">ΔmOD</span>
+          <span class="qr-val"><span id="qrMOD">--</span><span class="qr-unit">mOD</span></span>
+        </div>
+        <div class="qr-item">
+          <span class="qr-label">IP</span>
+          <span class="qr-val c-blue"><span id="qrIP">--</span><span class="qr-unit">%</span></span>
+        </div>
+        <div class="qr-item">
+          <span class="qr-label">PW50</span>
+          <span class="qr-val c-green"><span id="qrPW50">--</span><span class="qr-unit">ms</span></span>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. PROTOCOLO PLR MANOS LIBRES (1 SOLO TOQUE) -->
+    <section class="card plr-card" aria-label="Protocolo PLR">
+      <div id="plrBanner" class="plr-banner">
+        <div class="plr-banner-top">
+          <div>
+            <div id="plrPhaseTag" class="plr-phase-tag">PROTOCOLO PLR — LISTO</div>
+            <div id="plrInstruction" class="plr-instruction">APOYAR DEDO Y TOCAR INICIAR</div>
+          </div>
+          <div id="plrCountdown" class="plr-countdown tabular">--</div>
+        </div>
+        <div class="progress-track">
+          <div id="plrProgressFill" class="progress-fill"></div>
+        </div>
+        <div class="plr-meta tabular">
+          <span id="plrMetaTime">Fase 0/6 · 00:00 total</span>
+          <span id="plrMetaBeats">Latidos válidos: 0</span>
+        </div>
+      </div>
+
+      <div class="plr-btn-row">
+        <button id="btnStartPLR" class="btn-hero" type="button">INICIAR TEST PLR</button>
+        <button id="btnSound" class="btn-sound active" type="button" title="Alertas sonoras">Audio ON</button>
+      </div>
+
+      <details class="config-panel">
+        <summary>
+          <span>Ajustar tiempos del protocolo y cámara</span>
+          <span id="cfgSummary" class="tabular">10/30/5/45/5/30s</span>
+        </summary>
+        <div class="config-body">
+          <div class="field">
+            <label for="cameraSelect">Lente trasera</label>
+            <select id="cameraSelect" disabled>
+              <option value="">Automática</option>
+            </select>
+          </div>
+          <div class="field-grid-3">
+            <div class="field">
+              <label for="durStab">Estabiliz. (s)</label>
+              <input id="durStab" type="number" min="3" max="60" value="10">
+            </div>
+            <div class="field">
+              <label for="durBasal">Basal (s)</label>
+              <input id="durBasal" type="number" min="10" max="120" value="30">
+            </div>
+            <div class="field">
+              <label for="durRaise">Levantar (s)</label>
+              <input id="durRaise" type="number" min="3" max="30" value="5">
+            </div>
+            <div class="field">
+              <label for="durPLR">PLR (s)</label>
+              <input id="durPLR" type="number" min="15" max="180" value="45">
+            </div>
+            <div class="field">
+              <label for="durLower">Bajar (s)</label>
+              <input id="durLower" type="number" min="0" max="30" value="5">
+            </div>
+            <div class="field">
+              <label for="durRecup">Recup. (s)</label>
+              <input id="durRecup" type="number" min="0" max="120" value="30">
+            </div>
+          </div>
+        </div>
+      </details>
+    </section>
+
+    <!-- 4. GRILLA COMPACTA DE TODOS LOS PARÁMETROS EN TIEMPO REAL -->
+    <section class="card" aria-label="Parámetros en tiempo real">
+      <div class="section-header">
+        <span class="section-title">Parámetros en Tiempo Real</span>
+        <span class="section-meta">AUC: 5 lat. · VPP: 12 s</span>
+      </div>
+      <div class="params-grid tabular">
+        <div class="param-cell"><span class="param-name">PW50</span><span id="pPW50" class="param-val">--</span><span class="param-unit">ms</span></div>
+        <div class="param-cell"><span class="param-name">PW50 / T</span><span id="pPW50T" class="param-val">--</span><span class="param-unit">%</span></div>
+        <div class="param-cell"><span class="param-name">PAI</span><span id="pPAI" class="param-val">--</span><span class="param-unit">0–1</span></div>
+        <div class="param-cell"><span class="param-name">ΔmOD</span><span id="pMOD" class="param-val">--</span><span class="param-unit">mOD</span></div>
+        <div class="param-cell"><span class="param-name">AUC (5 lat)</span><span id="pAUC" class="param-val">--</span><span class="param-unit">mOD·s</span></div>
+        <div class="param-cell"><span class="param-name">CT (Crest)</span><span id="pCT" class="param-val">--</span><span class="param-unit">ms</span></div>
+        <div class="param-cell"><span class="param-name">IP</span><span id="pIP" class="param-val">--</span><span class="param-unit">%</span></div>
+        <div class="param-cell"><span class="param-name">VPP (12s)</span><span id="pVPP" class="param-val">--</span><span class="param-unit">%</span></div>
+        <div class="param-cell"><span class="param-name">Pend. Máx</span><span id="pSlope" class="param-val">--</span><span class="param-unit">mOD/s</span></div>
+        <div class="param-cell"><span class="param-name">FC</span><span id="pHR" class="param-val">--</span><span class="param-unit">lpm</span></div>
+      </div>
+    </section>
+
+    <!-- 5. COMPARACIÓN DE MORFOLOGÍA DE ONDA PROMEDIO -->
+    <section class="card" aria-label="Comparación de morfología">
+      <div class="section-header">
+        <span class="section-title">Comparación de Onda Promedio</span>
+        <span id="compareBeatsMeta" class="section-meta tabular">Basal: 0 · PLR: 0 · Recup: 0</span>
+      </div>
+
+      <div class="compare-controls">
+        <div class="segmented" role="group" aria-label="Escala de comparación">
+          <button id="btnModeNorm" class="seg-btn active" type="button">Normalizada (0–1 / % ciclo)</button>
+          <button id="btnModeReal" class="seg-btn" type="button">Real (ΔmOD / ms)</button>
+        </div>
+        <label class="checkbox-inline">
+          <input id="chkShowRecup" type="checkbox" checked>
+          <span>Recuperación</span>
+        </label>
+      </div>
+
+      <div class="legend-row">
+        <span class="legend-item"><span class="legend-swatch" style="background:#58A6FF;"></span>Basal</span>
+        <span class="legend-item"><span class="legend-swatch" style="background:#F85149;"></span>PLR</span>
+        <span class="legend-item"><span class="legend-swatch" style="background:#3FB950;"></span>Recuperación</span>
+      </div>
+
+      <div class="compare-canvas-wrap">
+        <canvas id="compareCanvas" class="plot-canvas"></canvas>
+      </div>
+
+      <div class="table-wrap">
+        <table class="compare-table tabular">
+          <thead>
+            <tr>
+              <th>Parámetro</th>
+              <th>Basal</th>
+              <th>PLR</th>
+              <th>Recup.</th>
+              <th>Δ% PLR</th>
+            </tr>
+          </thead>
+          <tbody id="compareTableBody">
+            <tr><td colspan="5" style="text-align:center;color:var(--text-muted);">Completá el protocolo PLR para comparar fases</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 6. EXPORTACIÓN COMPLETA A CSV -->
+    <section class="card">
+      <div class="export-grid">
+        <button id="btnExportSeries" type="button" disabled>Exportar Serie Temporal (.csv)</button>
+        <button id="btnExportCompare" type="button" disabled>Exportar Resumen y Ondas (.csv)</button>
+      </div>
+    </section>
+
+    <p class="footer-note">
+      En iPhone (Safari), tocá Compartir → "Agregar a inicio" para usarla como Web App. Requiere HTTPS para cámara y flash; si el canal R satura (&gt;250), cambiá a G con un toque.
+    </p>
+  </main>
+
+  <script>
+    /**
+     * ==========================================================================
+     * PULSO PLR — MONITOR PPG DE DEDO OPTIMIZADO PARA IPHONE / SAFARI iOS
+     * Motor óptico Beer-Lambert (mOD), PW50, Protocolo PLR y PWA Icon Generator
+     * ==========================================================================
+     */
+    (function () {
+      'use strict';
+
+      // ------------------------------------------------------------------------
+      // 0. GENERADOR DINÁMICO DE ÍCONO iOS (180x180 PNG) Y FAVICON
+      // ------------------------------------------------------------------------
+      function generateAppIcons() {
+        try {
+          const c = document.createElement('canvas');
+          c.width = 180;
+          c.height = 180;
+          const ctx = c.getContext('2d');
+
+          // Fondo oscuro clínico #0E1116
+          ctx.fillStyle = '#0E1116';
+          ctx.fillRect(0, 0, 180, 180);
+
+          // Marco sutil interior
+          ctx.strokeStyle = '#262C36';
+          ctx.lineWidth = 3;
+          ctx.strokeRect(8, 8, 164, 164);
+
+          // Onda de pulso arterial con escotadura dícrota clara (#F85149)
+          ctx.strokeStyle = '#F85149';
+          ctx.lineWidth = 10;
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+          ctx.beginPath();
+          ctx.moveTo(16, 126);
+          ctx.lineTo(40, 126);
+          ctx.bezierCurveTo(49, 126, 54, 118, 60, 86);
+          ctx.lineTo(71, 42);
+          ctx.bezierCurveTo(74, 30, 82, 30, 85, 44);
+          ctx.lineTo(97, 96);
+          ctx.bezierCurveTo(100, 107, 107, 108, 112, 99);
+          ctx.lineTo(120, 85);
+          ctx.bezierCurveTo(125, 77, 132, 78, 136, 89);
+          ctx.lineTo(145, 116);
+          ctx.bezierCurveTo(149, 124, 154, 126, 164, 126);
+          ctx.stroke();
+
+          // Estrella simple de 4 puntas (#58A6FF)
+          ctx.fillStyle = '#58A6FF';
+          const cx = 136, cy = 44, rOut = 20, rIn = 5.5;
+          ctx.beginPath();
+          for (let i = 0; i < 8; i++) {
+            const ang = (i * Math.PI) / 4 - Math.PI / 2;
+            const rad = i % 2 === 0 ? rOut : rIn;
+            const x = cx + Math.cos(ang) * rad;
+            const y = cy + Math.sin(ang) * rad;
+            if (i === 0) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
+          }
+          ctx.closePath();
+          ctx.fill();
+
+          const dataUrl = c.toDataURL('image/png');
+
+          const appleLink = document.createElement('link');
+          appleLink.rel = 'apple-touch-icon';
+          appleLink.sizes = '180x180';
+          appleLink.href = dataUrl;
+          document.head.appendChild(appleLink);
+
+          const iconLink = document.createElement('link');
+          iconLink.rel = 'icon';
+          iconLink.type = 'image/png';
+          iconLink.href = dataUrl;
+          document.head.appendChild(iconLink);
+        } catch (e) {}
+      }
+
+      // ------------------------------------------------------------------------
+      // 1. REFERENCIAS DOM Y CANVAS EN MEMORIA
+      // ------------------------------------------------------------------------
+      const els = {
+        qualityBadge: document.getElementById('qualityBadge'),
+        qualityText: document.getElementById('qualityText'),
+        btnCamera: document.getElementById('btnCamera'),
+        btnTorch: document.getElementById('btnTorch'),
+        btnSim: document.getElementById('btnSim'),
+        noticeBox: document.getElementById('noticeBox'),
+
+        diagFpsRG: document.getElementById('diagFpsRG'),
+        diagAlert: document.getElementById('diagAlert'),
+        btnChR: document.getElementById('btnChR'),
+        btnChG: document.getElementById('btnChG'),
+        ppgCanvas: document.getElementById('ppgCanvas'),
+        camPip: document.getElementById('camPip'),
+        video: document.getElementById('video'),
+        pipLabel: document.getElementById('pipLabel'),
+        pipSimGlow: document.getElementById('pipSimGlow'),
+
+        beatDot: document.getElementById('beatDot'),
+        qrHR: document.getElementById('qrHR'),
+        qrMOD: document.getElementById('qrMOD'),
+        qrIP: document.getElementById('qrIP'),
+        qrPW50: document.getElementById('qrPW50'),
+
+        plrBanner: document.getElementById('plrBanner'),
+        plrPhaseTag: document.getElementById('plrPhaseTag'),
+        plrInstruction: document.getElementById('plrInstruction'),
+        plrCountdown: document.getElementById('plrCountdown'),
+        plrProgressFill: document.getElementById('plrProgressFill'),
+        plrMetaTime: document.getElementById('plrMetaTime'),
+        plrMetaBeats: document.getElementById('plrMetaBeats'),
+        btnStartPLR: document.getElementById('btnStartPLR'),
+        btnSound: document.getElementById('btnSound'),
+
+        cfgSummary: document.getElementById('cfgSummary'),
+        cameraSelect: document.getElementById('cameraSelect'),
+        durStab: document.getElementById('durStab'),
+        durBasal: document.getElementById('durBasal'),
+        durRaise: document.getElementById('durRaise'),
+        durPLR: document.getElementById('durPLR'),
+        durLower: document.getElementById('durLower'),
+        durRecup: document.getElementById('durRecup'),
+
+        pPW50: document.getElementById('pPW50'),
+        pPW50T: document.getElementById('pPW50T'),
+        pPAI: document.getElementById('pPAI'),
+        pMOD: document.getElementById('pMOD'),
+        pAUC: document.getElementById('pAUC'),
+        pCT: document.getElementById('pCT'),
+        pIP: document.getElementById('pIP'),
+        pVPP: document.getElementById('pVPP'),
+        pSlope: document.getElementById('pSlope'),
+        pHR: document.getElementById('pHR'),
+
+        compareBeatsMeta: document.getElementById('compareBeatsMeta'),
+        btnModeNorm: document.getElementById('btnModeNorm'),
+        btnModeReal: document.getElementById('btnModeReal'),
+        chkShowRecup: document.getElementById('chkShowRecup'),
+        compareCanvas: document.getElementById('compareCanvas'),
+        compareTableBody: document.getElementById('compareTableBody'),
+
+        btnExportSeries: document.getElementById('btnExportSeries'),
+        btnExportCompare: document.getElementById('btnExportCompare')
+      };
+
+      const roiCanvas = document.createElement('canvas');
+      roiCanvas.width = 64;
+      roiCanvas.height = 64;
+      const roiCtx = roiCanvas.getContext('2d', { willReadFrequently: true });
+
+      const ppgCtx = els.ppgCanvas.getContext('2d');
+      const compareCtx = els.compareCanvas.getContext('2d');
+
+      // ------------------------------------------------------------------------
+      // 2. AUDIO (WEB AUDIO API — DESBLOQUEADO EN EL PRIMER TOQUE)
+      // ------------------------------------------------------------------------
+      let audioCtx = null;
+
+      function unlockAudio() {
+        try {
+          if (!audioCtx) {
+            const Ctx = window.AudioContext || window.webkitAudioContext;
+            if (Ctx) audioCtx = new Ctx();
+          }
+          if (audioCtx && audioCtx.state === 'suspended') {
+            audioCtx.resume().catch(() => {});
+          }
+        } catch (e) {}
+      }
+
+      function playBeep(freq, durationMs, delayMs = 0, vol = 0.16) {
+        if (!state.soundEnabled) return;
+        try {
+          unlockAudio();
+          if (!audioCtx) return;
+          const t0 = audioCtx.currentTime + delayMs / 1000;
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, t0);
+          gain.gain.setValueAtTime(0.001, t0);
+          gain.gain.exponentialRampToValueAtTime(vol, t0 + 0.015);
+          gain.gain.exponentialRampToValueAtTime(0.001, t0 + durationMs / 1000);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(t0);
+          osc.stop(t0 + durationMs / 1000 + 0.02);
+        } catch (e) {}
+      }
+
+      function playPhaseCue(phaseId) {
+        if (phaseId === 'raise') {
+          playBeep(980, 140, 0, 0.18);
+          playBeep(1180, 180, 190, 0.18);
+        } else if (phaseId === 'lower') {
+          playBeep(520, 150, 0, 0.18);
+          playBeep(420, 200, 200, 0.18);
+        } else if (phaseId === 'done') {
+          playBeep(740, 120, 0, 0.16);
+          playBeep(880, 120, 160, 0.16);
+          playBeep(1040, 220, 320, 0.18);
+        } else {
+          playBeep(700, 100, 0, 0.12);
+        }
+      }
+
+      // ------------------------------------------------------------------------
+      // 3. CONFIGURACIÓN Y ESTADO GLOBAL
+      // ------------------------------------------------------------------------
+      const CONFIG = {
+        roiSize: 64,
+        ppgWindowMs: 6000,
+        detrendWindowMs: 1200,   // Detrending suave ~1.2s para conservar escotadura dícrota
+        lpSamples: 3,            // Media móvil liviana de 3 muestras
+        refractoryMs: 320,       // Período refractario de 320ms
+        minBeatMs: 330,
+        maxBeatMs: 1550,
+        vppWindowMs: 12000,      // Ventana respiratoria de 12s
+        vppMaxBeats: 14,
+        aucAvgBeats: 5,
+        templateMaxBeats: 15
+      };
+
+      const state = {
+        running: false,
+        sourceMode: 'idle',      // 'idle' | 'camera' | 'sim'
+        channel: 'R',            // Dedo: Rojo por defecto
+        soundEnabled: true,
+        stream: null,
+        videoTrack: null,
+        torchOn: false,
+        selectedDeviceId: '',
+        rafId: null,
+        lastFrameTime: 0,
+        fps: 0,
+
+        // Óptica y DSP
+        dc: null,
+        avgR: null,
+        avgG: null,
+        lpQueue: [],
+        detrendBuf: [],
+        ppgBuffer: [],           // [{ t, mod, rawAc, isPeak }]
+        prevMod1: 0,
+        prevMod2: 0,
+        prevT1: 0,
+        lastPeakTime: 0,
+        prevValley: null,
+
+        // Métricas en vivo
+        rrIntervals: [],
+        beatAmps: [],
+        aucQueue: [],
+        livePW50: null,
+        livePW50T: null,
+        livePAI: null,
+        liveMOD: null,
+        liveAUC: null,
+        liveCT: null,
+        liveIP: null,
+        liveVPP: null,
+        liveSlopeMax: null,
+        liveHR: null,
+
+        // Protocolo PLR
+        protocolActive: false,
+        protocolDone: false,
+        phases: [],
+        phaseIdx: -1,
+        phaseStartMs: 0,
+        elapsedTotalSec: 0,
+        lastSecondTick: 0,
+        lastDiagTick: 0,
+
+        // Registro por fase
+        phaseBeats: { basal: [], plr: [], recup: [] },
+        phaseStats: { basal: null, plr: null, recup: null },
+        seriesRows: [],
+
+        // Vista de comparación
+        compareMode: 'norm',     // 'norm' | 'real'
+        showRecup: true,
+
+        // Simulación
+        simStartTime: 0,
+        simPhase: 0
+      };
+
+      // ------------------------------------------------------------------------
+      // 4. UTILIDADES
+      // ------------------------------------------------------------------------
+      function showNotice(msg, type = 'info') {
+        if (!msg) {
+          els.noticeBox.className = 'notice';
+          els.noticeBox.textContent = '';
+          return;
+        }
+        els.noticeBox.textContent = msg;
+        els.noticeBox.className = `notice visible ${type}`;
+      }
+
+      function formatMMSS(sec) {
+        const s = Math.max(0, Math.floor(sec));
+        return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+      }
+
+      function mean(arr) {
+        if (!arr || arr.length === 0) return null;
+        let s = 0;
+        for (let i = 0; i < arr.length; i++) s += arr[i];
+        return s / arr.length;
+      }
+
+      function median(arr) {
+        if (!arr || arr.length === 0) return null;
+        const sorted = arr.slice().sort((a, b) => a - b);
+        const m = Math.floor(sorted.length / 2);
+        return sorted.length % 2 !== 0 ? sorted[m] : (sorted[m - 1] + sorted[m]) / 2;
+      }
+
+      function fmt(val, dec = 1) {
+        return (val !== null && val !== undefined && Number.isFinite(val)) ? val.toFixed(dec) : '--';
+      }
+
+      function getDurations() {
+        const clamp = (el, min, max, def) => {
+          const v = parseInt(el.value, 10);
+          return Number.isFinite(v) ? Math.max(min, Math.min(max, v)) : def;
+        };
+        return {
+          stab: clamp(els.durStab, 3, 60, 10),
+          basal: clamp(els.durBasal, 10, 120, 30),
+          raise: clamp(els.durRaise, 3, 30, 5),
+          plr: clamp(els.durPLR, 15, 180, 45),
+          lower: clamp(els.durLower, 0, 30, 5),
+          recup: clamp(els.durRecup, 0, 120, 30)
+        };
+      }
+
+      function updateConfigSummary() {
+        const d = getDurations();
+        els.cfgSummary.textContent = `${d.stab}/${d.basal}/${d.raise}/${d.plr}/${d.lower}/${d.recup}s`;
+      }
+
+      // ------------------------------------------------------------------------
+      // 5. CÁMARA Y FLASH (NO BLOQUEANTE PARA iOS)
+      // ------------------------------------------------------------------------
+      async function populateCameras() {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return;
+        try {
+          const devices = await navigator.mediaDevices.enumerateDevices();
+          const videoInputs = devices.filter(d => d.kind === 'videoinput');
+          els.cameraSelect.innerHTML = '';
+          if (videoInputs.length === 0) {
+            els.cameraSelect.innerHTML = '<option value="">Sin cámaras</option>';
+            els.cameraSelect.disabled = true;
+            return;
+          }
+          videoInputs.forEach((dev, idx) => {
+            const opt = document.createElement('option');
+            opt.value = dev.deviceId;
+            opt.textContent = dev.label || `Cámara ${idx + 1}`;
+            if (state.selectedDeviceId && dev.deviceId === state.selectedDeviceId) opt.selected = true;
+            els.cameraSelect.appendChild(opt);
+          });
+          els.cameraSelect.disabled = false;
+        } catch (e) {}
+      }
+
+      async function setTorch(enable) {
+        if (!state.videoTrack) return;
+        try {
+          await state.videoTrack.applyConstraints({ advanced: [{ torch: enable }] });
+          state.torchOn = enable;
+          els.btnTorch.disabled = false;
+          els.btnTorch.textContent = enable ? 'Flash ON' : 'Flash';
+          els.btnTorch.classList.toggle('active-torch', enable);
+        } catch (e) {
+          state.torchOn = false;
+          els.btnTorch.textContent = 'Flash N/D';
+          els.btnTorch.classList.remove('active-torch');
+        }
+      }
+
+      async function startCamera(deviceId = '') {
+        stopSource();
+        showNotice('');
+
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          showNotice('El navegador no soporta cámara o requiere HTTPS. Podés probar con Simulación (Sim).', 'error');
+          return false;
+        }
+
+        const constraints = {
+          width: { ideal: 320 },
+          height: { ideal: 240 },
+          frameRate: { ideal: 30 }
+        };
+        if (deviceId) constraints.deviceId = { exact: deviceId };
+        else constraints.facingMode = { ideal: 'environment' };
+
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({ video: constraints, audio: false });
+          state.stream = stream;
+          state.videoTrack = stream.getVideoTracks()[0] || null;
+          els.video.srcObject = stream;
+          try { await els.video.play(); } catch (e) {}
+
+          if (state.videoTrack && state.videoTrack.getSettings) {
+            const s = state.videoTrack.getSettings();
+            if (s.deviceId) state.selectedDeviceId = s.deviceId;
+          }
+
+          resetSignalDSP();
+          state.sourceMode = 'camera';
+          state.running = true;
+          state.lastFrameTime = performance.now();
+          state.lastSecondTick = performance.now();
+          state.lastDiagTick = performance.now();
+          updateSourceUI();
+          state.rafId = requestAnimationFrame(loop);
+
+          populateCameras();
+
+          // Flash en bloque try/catch independiente
+          if (state.videoTrack) {
+            try {
+              els.btnTorch.disabled = false;
+              await setTorch(true);
+            } catch (e) {}
+          }
+          return true;
+        } catch (err) {
+          showNotice('No se pudo acceder a la cámara trasera. Revisá permisos o probá el botón Sim.', 'error');
+          stopSource();
+          return false;
+        }
+      }
+
+      function startSimulationSource() {
+        stopSource();
+        resetSignalDSP();
+        state.sourceMode = 'sim';
+        state.running = true;
+        state.simStartTime = performance.now();
+        state.simPhase = 0;
+        state.lastFrameTime = performance.now();
+        state.lastSecondTick = performance.now();
+        state.lastDiagTick = performance.now();
+        els.btnTorch.disabled = true;
+        els.btnTorch.textContent = 'Flash';
+        els.btnTorch.classList.remove('active-torch');
+        updateSourceUI();
+        state.rafId = requestAnimationFrame(loop);
+      }
+
+      function stopSource() {
+        state.running = false;
+        if (state.rafId) {
+          cancelAnimationFrame(state.rafId);
+          state.rafId = null;
+        }
+        if (state.stream) {
+          try { state.stream.getTracks().forEach(t => t.stop()); } catch (e) {}
+          state.stream = null;
+          state.videoTrack = null;
+        }
+        els.video.srcObject = null;
+        state.torchOn = false;
+        state.sourceMode = 'idle';
+        state.fps = 0;
+        els.btnTorch.disabled = true;
+        els.btnTorch.textContent = 'Flash';
+        els.btnTorch.classList.remove('active-torch');
+        updateSourceUI();
+      }
+
+      function updateSourceUI() {
+        if (state.sourceMode === 'camera') {
+          els.btnCamera.textContent = 'Parar';
+          els.btnCamera.classList.add('active-cam');
+          els.btnSim.classList.remove('active-sim');
+          els.pipLabel.classList.add('hidden');
+          els.pipSimGlow.style.opacity = '0';
+        } else if (state.sourceMode === 'sim') {
+          els.btnCamera.textContent = 'Cámara';
+          els.btnCamera.classList.remove('active-cam');
+          els.btnSim.classList.add('active-sim');
+          els.pipLabel.classList.add('hidden');
+          els.pipSimGlow.style.opacity = '0.85';
+        } else {
+          els.btnCamera.textContent = 'Cámara';
+          els.btnCamera.classList.remove('active-cam');
+          els.btnSim.classList.remove('active-sim');
+          els.pipLabel.classList.remove('hidden');
+          els.pipSimGlow.style.opacity = '0';
+          els.camPip.className = 'cam-pip';
+          els.qualityBadge.className = 'quality-badge';
+          els.qualityText.textContent = 'Sin dedo';
+          els.diagFpsRG.textContent = 'FPS: 0 · R: -- · G: --';
+          els.diagAlert.textContent = 'Apoyar pulpejo';
+          els.diagAlert.className = 'diag-alert';
+        }
+      }
+
+      function resetSignalDSP() {
+        state.dc = null;
+        state.avgR = null;
+        state.avgG = null;
+        state.lpQueue = [];
+        state.detrendBuf = [];
+        state.ppgBuffer = [];
+        state.prevMod1 = 0;
+        state.prevMod2 = 0;
+        state.prevT1 = 0;
+        state.lastPeakTime = 0;
+        state.prevValley = null;
+        state.rrIntervals = [];
+        state.beatAmps = [];
+        state.aucQueue = [];
+        state.livePW50 = null;
+        state.livePW50T = null;
+        state.livePAI = null;
+        state.liveMOD = null;
+        state.liveAUC = null;
+        state.liveCT = null;
+        state.liveIP = null;
+        state.liveVPP = null;
+        state.liveSlopeMax = null;
+        state.liveHR = null;
+      }
+
+      // ------------------------------------------------------------------------
+      // 6. PROTOCOLO PLR MANOS LIBRES
+      // ------------------------------------------------------------------------
+      function buildPhases() {
+        const d = getDurations();
+        const list = [
+          { id: 'stabilize', label: 'ESTABILIZACIÓN', instruction: 'NO MOVER EL DEDO', duration: d.stab, recordPhase: null },
+          { id: 'basal',     label: 'BASAL',          instruction: 'REGISTRANDO BASAL', duration: d.basal, recordPhase: 'basal' },
+          { id: 'raise',     label: 'MANIOBRA PLR',   instruction: 'LEVANTAR PIERNAS AHORA', duration: d.raise, recordPhase: null },
+          { id: 'plr',       label: 'PLR (PIERNAS ARRIBA)', instruction: 'PIERNAS ARRIBA — REGISTRANDO', duration: d.plr, recordPhase: 'plr' }
+        ];
+        if (d.recup > 0) {
+          if (d.lower > 0) {
+            list.push({ id: 'lower', label: 'FIN MANIOBRA', instruction: 'BAJAR PIERNAS AHORA', duration: d.lower, recordPhase: null });
+          }
+          list.push({ id: 'recup', label: 'RECUPERACIÓN', instruction: 'RECUPERACIÓN — REGISTRANDO', duration: d.recup, recordPhase: 'recup' });
+        }
+        return list;
+      }
+
+      async function startProtocol(forceSim = false) {
+        unlockAudio();
+        showNotice('');
+
+        if (forceSim) {
+          startSimulationSource();
+        } else if (state.sourceMode === 'idle') {
+          const ok = await startCamera(state.selectedDeviceId);
+          if (!ok) return;
+        }
+
+        state.phases = buildPhases();
+        state.protocolActive = true;
+        state.protocolDone = false;
+        state.phaseIdx = 0;
+        state.phaseStartMs = performance.now();
+        state.elapsedTotalSec = 0;
+        state.phaseBeats = { basal: [], plr: [], recup: [] };
+        state.phaseStats = { basal: null, plr: null, recup: null };
+        state.seriesRows = [];
+
+        els.btnStartPLR.textContent = 'DETENER TEST PLR';
+        els.btnStartPLR.classList.add('running');
+        els.btnExportSeries.disabled = true;
+        els.btnExportCompare.disabled = true;
+
+        enterPhase(0);
+        updateComparisonUI();
+      }
+
+      function stopProtocol(completed = false) {
+        state.protocolActive = false;
+        state.protocolDone = completed;
+        recomputeAllPhaseStats();
+
+        els.btnStartPLR.textContent = 'INICIAR TEST PLR';
+        els.btnStartPLR.classList.remove('running');
+
+        if (completed) {
+          playPhaseCue('done');
+          els.plrBanner.className = 'plr-banner phase-done';
+          els.plrPhaseTag.textContent = 'PROTOCOLO FINALIZADO';
+          els.plrInstruction.textContent = 'TEST PLR COMPLETADO';
+          els.plrCountdown.textContent = 'OK';
+          els.plrProgressFill.style.width = '100%';
+          els.plrProgressFill.style.background = '#3FB950';
+        } else {
+          els.plrBanner.className = 'plr-banner';
+          els.plrPhaseTag.textContent = 'PROTOCOLO DETENIDO';
+          els.plrInstruction.textContent = 'LISTO PARA NUEVO TEST';
+          els.plrCountdown.textContent = '--';
+          els.plrProgressFill.style.width = '0%';
+        }
+
+        els.btnExportSeries.disabled = state.seriesRows.length === 0;
+        els.btnExportCompare.disabled = !(state.phaseStats.basal || state.phaseStats.plr);
+        updateComparisonUI();
+      }
+
+      function enterPhase(idx) {
+        state.phaseIdx = idx;
+        state.phaseStartMs = performance.now();
+        playPhaseCue(state.phases[idx].id);
+        updateProtocolBanner(0);
+      }
+
+      function getCurrentPhase() {
+        if (!state.protocolActive || state.phaseIdx < 0 || state.phaseIdx >= state.phases.length) return null;
+        return state.phases[state.phaseIdx];
+      }
+
+      function updateProtocolBanner(elapsedInPhaseSec) {
+        const ph = getCurrentPhase();
+        if (!ph) return;
+        const rem = Math.max(0, Math.ceil(ph.duration - elapsedInPhaseSec));
+        const pct = Math.min(100, (elapsedInPhaseSec / ph.duration) * 100);
+
+        els.plrBanner.className = `plr-banner phase-${ph.id}`;
+        els.plrPhaseTag.textContent = `${ph.label} (${state.phaseIdx + 1}/${state.phases.length})`;
+        els.plrInstruction.textContent = ph.instruction;
+        els.plrCountdown.textContent = `${rem}s`;
+        els.plrProgressFill.style.width = `${pct.toFixed(1)}%`;
+
+        const colorMap = {
+          stabilize: '#D29922', basal: '#58A6FF', raise: '#D29922',
+          plr: '#F85149', lower: '#D29922', recup: '#3FB950'
+        };
+        els.plrProgressFill.style.background = colorMap[ph.id] || '#58A6FF';
+        els.plrMetaTime.textContent = `Fase ${state.phaseIdx + 1}/${state.phases.length} · ${formatMMSS(state.elapsedTotalSec)} total`;
+
+        const totalValid = state.phaseBeats.basal.length + state.phaseBeats.plr.length + state.phaseBeats.recup.length;
+        els.plrMetaBeats.textContent = `Latidos válidos: ${totalValid}`;
+      }
+
+      function tickProtocol(nowMs) {
+        if (!state.protocolActive) return;
+        const ph = getCurrentPhase();
+        if (!ph) return;
+        const elapsedInPhase = (nowMs - state.phaseStartMs) / 1000;
+        if (elapsedInPhase >= ph.duration) {
+          if (state.phaseIdx + 1 < state.phases.length) enterPhase(state.phaseIdx + 1);
+          else stopProtocol(true);
+        } else {
+          updateProtocolBanner(elapsedInPhase);
+        }
+      }
+
+      // ------------------------------------------------------------------------
+      // 7. EXTRACCIÓN ÓPTICA Y SIMULACIÓN DE DEDO CON ESCOTADURA DÍCROTA
+      // ------------------------------------------------------------------------
+      function extractCameraRGB() {
+        const video = els.video;
+        if (video.readyState < 2 || video.videoWidth <= 0 || video.videoHeight <= 0) return null;
+        const vw = video.videoWidth;
+        const vh = video.videoHeight;
+        const crop = Math.max(1, Math.floor(Math.min(vw, vh) * 0.5));
+        const sx = Math.floor((vw - crop) / 2);
+        const sy = Math.floor((vh - crop) / 2);
+
+        roiCtx.drawImage(video, sx, sy, crop, crop, 0, 0, CONFIG.roiSize, CONFIG.roiSize);
+        const data = roiCtx.getImageData(0, 0, CONFIG.roiSize, CONFIG.roiSize).data;
+
+        let sR = 0, sG = 0;
+        const n = CONFIG.roiSize * CONFIG.roiSize;
+        for (let i = 0; i < data.length; i += 4) {
+          sR += data[i];
+          sG += data[i + 1];
+        }
+        const r = sR / n, g = sG / n;
+        if (!Number.isFinite(r) || !Number.isFinite(g)) return null;
+        return { r, g };
+      }
+
+      function generateSimulatedRGB(nowMs, dtSec) {
+        const elapsed = (nowMs - state.simStartTime) / 1000;
+        const ph = getCurrentPhase();
+        const phaseId = ph ? ph.id : (state.protocolDone ? 'recup' : 'basal');
+
+        // Respuesta hemodinámica realista de dedo en PLR
+        let hr = 80;
+        let sysWidth = 0.064;     // Basal más angosto
+        let dicAmp = 0.34;        // Escotadura dícrota marcada
+        let modAmp = 0.026;
+        let respDepth = 0.16;     // VPP ~16% basal
+
+        if (phaseId === 'raise') {
+          hr = 76; sysWidth = 0.084; dicAmp = 0.42; modAmp = 0.034; respDepth = 0.10;
+        } else if (phaseId === 'plr') {
+          hr = 71; sysWidth = 0.102; dicAmp = 0.48; modAmp = 0.044; respDepth = 0.06; // >ΔmOD, >PW50, >PAI, <VPP
+        } else if (phaseId === 'lower' || phaseId === 'recup') {
+          hr = 77; sysWidth = 0.074; dicAmp = 0.37; modAmp = 0.030; respDepth = 0.13;
+        }
+
+        const respWave = Math.sin(elapsed * (14 / 60) * Math.PI * 2);
+        const instHR = hr + 2.2 * respWave;
+        state.simPhase = (state.simPhase + dtSec * (instHR / 60)) % 1;
+        const p = state.simPhase;
+
+        // Onda arterial con pico sistólico y onda dícrota bien definida
+        const sys = Math.exp(-Math.pow((p - 0.18) / sysWidth, 2));
+        const dic = dicAmp * Math.exp(-Math.pow((p - 0.44) / 0.11, 2));
+        const pulse = sys + dic;
+
+        const amp = modAmp * (1 + respDepth * respWave);
+        const dcR = 192 + 1.1 * respWave;
+        const dcG = 48 + 0.4 * respWave;
+
+        const r = dcR * Math.pow(10, -pulse * amp) + (Math.random() - 0.5) * 0.22;
+        const g = dcG * Math.pow(10, -pulse * amp * 0.75) + (Math.random() - 0.5) * 0.15;
+
+        els.pipSimGlow.style.opacity = (0.72 + 0.28 * Math.min(1, pulse)).toFixed(2);
+        return { r, g };
+      }
+
+      // ------------------------------------------------------------------------
+      // 8. DSP BEER-LAMBERT (mOD) Y SEGMENTACIÓN LATIDO A LATIDO
+      // ------------------------------------------------------------------------
+      function processSample(rgb, nowMs) {
+        const raw = state.channel === 'R' ? rgb.r : rgb.g;
+        if (!Number.isFinite(raw)) return;
+
+        state.avgR = rgb.r;
+        state.avgG = rgb.g;
+        state.dc = state.dc === null ? raw : (state.dc * 0.96 + raw * 0.04);
+        const dcSafe = Math.max(state.dc, 1);
+
+        // Beer-Lambert: OD(t) = -log10(max(I, 1) / 255) * 1000 (en mOD)
+        const odVal = -Math.log10(Math.max(raw, 1) / 255) * 1000;
+        if (!Number.isFinite(odVal)) return;
+
+        // Filtro pasa-bajos liviano (media móvil de 3 muestras)
+        state.lpQueue.push(odVal);
+        if (state.lpQueue.length > CONFIG.lpSamples) state.lpQueue.shift();
+        const odLP = mean(state.lpQueue);
+        if (!Number.isFinite(odLP)) return;
+
+        // Detrending suave (~1.2s) para quitar deriva sin borrar escotadura dícrota
+        state.detrendBuf.push({ t: nowMs, val: odLP });
+        const detCutoff = nowMs - CONFIG.detrendWindowMs;
+        while (state.detrendBuf.length > 0 && state.detrendBuf[0].t < detCutoff) {
+          state.detrendBuf.shift();
+        }
+        let sumDet = 0;
+        for (let i = 0; i < state.detrendBuf.length; i++) sumDet += state.detrendBuf[i].val;
+        const modDetrended = odLP - (sumDet / Math.max(1, state.detrendBuf.length));
+        if (!Number.isFinite(modDetrended)) return;
+
+        const rawAc = state.dc - raw;
+        state.ppgBuffer.push({ t: nowMs, mod: modDetrended, rawAc, isPeak: false });
+        const cutoff6s = nowMs - CONFIG.ppgWindowMs;
+        while (state.ppgBuffer.length > 0 && state.ppgBuffer[0].t < cutoff6s) {
+          state.ppgBuffer.shift();
+        }
+
+        // Rango en últimos 3 segundos para umbral adaptativo e IP%
+        const cutoff3s = nowMs - 3000;
+        let minM = Infinity, maxM = -Infinity, minAc = Infinity, maxAc = -Infinity, cnt3 = 0;
+        for (let i = state.ppgBuffer.length - 1; i >= 0; i--) {
+          const p = state.ppgBuffer[i];
+          if (p.t < cutoff3s) break;
+          if (p.mod < minM) minM = p.mod;
+          if (p.mod > maxM) maxM = p.mod;
+          if (p.rawAc < minAc) minAc = p.rawAc;
+          if (p.rawAc > maxAc) maxAc = p.rawAc;
+          cnt3++;
+        }
+        const spanM = cnt3 >= 10 ? (maxM - minM) : 0;
+        const spanAc = cnt3 >= 10 ? (maxAc - minAc) : 0;
+        if (spanAc > 0 && dcSafe >= 1) {
+          const ipInst = (spanAc / dcSafe) * 100;
+          if (Number.isFinite(ipInst)) {
+            state.liveIP = state.liveIP === null ? ipInst : (state.liveIP * 0.7 + ipInst * 0.3);
+          }
+        }
+
+        // Detección adaptativa de picos sistólicos (refractario 320ms)
+        if (spanM > 0.35 && state.ppgBuffer.length >= 3) {
+          const thresh = maxM - spanM * 0.36;
+          const isLocalMax = (state.prevMod1 > state.prevMod2) && (state.prevMod1 >= modDetrended);
+          if (isLocalMax && state.prevMod1 > thresh) {
+            const peakTime = state.prevT1 || nowMs;
+            const dtPeak = peakTime - state.lastPeakTime;
+            if (dtPeak >= CONFIG.refractoryMs) {
+              const peakIdx = state.ppgBuffer.length - 2;
+              if (peakIdx >= 0) {
+                state.ppgBuffer[peakIdx].isPeak = true;
+                segmentBeatOnPeak(peakTime);
+              }
+              if (state.lastPeakTime > 0 && dtPeak >= CONFIG.minBeatMs && dtPeak <= CONFIG.maxBeatMs) {
+                state.rrIntervals.push(dtPeak);
+                if (state.rrIntervals.length > 6) state.rrIntervals.shift();
+                const mRR = mean(state.rrIntervals);
+                if (mRR > 0) state.liveHR = 60000 / mRR;
+              }
+              state.lastPeakTime = peakTime;
+              flashBeatDot();
+            }
+          }
+        }
+
+        state.prevMod2 = state.prevMod1;
+        state.prevMod1 = modDetrended;
+        state.prevT1 = nowMs;
+
+        // Diagnóstico óptico cada 250ms
+        if (nowMs - state.lastDiagTick >= 250) {
+          state.lastDiagTick = nowMs;
+          updateDiagnostics(rgb.r, rgb.g, raw, spanM);
+        }
+
+        // Registro y actualización cada 1 segundo
+        if (nowMs - state.lastSecondTick >= 1000) {
+          state.lastSecondTick = nowMs;
+          if (state.protocolActive) {
+            state.elapsedTotalSec += 1;
+            logSeriesSecond();
+            recomputeAllPhaseStats();
+            updateComparisonUI();
+          }
+          updateLiveUI();
+        }
+      }
+
+      function segmentBeatOnPeak(peakTimeMs) {
+        const buf = state.ppgBuffer;
+        if (buf.length < 10) return;
+
+        const searchStart = Math.max(peakTimeMs - 380, state.lastPeakTime > 0 ? state.lastPeakTime : peakTimeMs - 380);
+        let valleyIdx = -1;
+        let minVal = Infinity;
+        for (let i = 0; i < buf.length; i++) {
+          const p = buf[i];
+          if (p.t >= searchStart && p.t < peakTimeMs) {
+            if (p.mod < minVal) {
+              minVal = p.mod;
+              valleyIdx = i;
+            }
+          }
+        }
+        if (valleyIdx === -1) return;
+        const currValley = { t: buf[valleyIdx].t, mod: buf[valleyIdx].mod };
+
+        if (state.prevValley && currValley.t > state.prevValley.t) {
+          const durMs = currValley.t - state.prevValley.t;
+          if (durMs >= CONFIG.minBeatMs && durMs <= CONFIG.maxBeatMs) {
+            extractBeatMetrics(state.prevValley, currValley, durMs);
+          }
+        }
+
+        state.prevValley = currValley;
+      }
+
+      function extractBeatMetrics(v1, v2, durMs) {
+        const buf = state.ppgBuffer;
+        const pts = [];
+        for (let i = 0; i < buf.length; i++) {
+          if (buf[i].t >= v1.t && buf[i].t <= v2.t) {
+            const frac = (buf[i].t - v1.t) / durMs;
+            const base = v1.mod + (v2.mod - v1.mod) * frac;
+            pts.push({ t: buf[i].t - v1.t, val: Math.max(0, buf[i].mod - base) });
+          }
+        }
+        if (pts.length < 6) return;
+
+        let peakIdx = 0;
+        let peakVal = -Infinity;
+        for (let i = 0; i < pts.length; i++) {
+          if (pts[i].val > peakVal) {
+            peakVal = pts[i].val;
+            peakIdx = i;
+          }
+        }
+        if (!Number.isFinite(peakVal) || peakVal < 0.25) return;
+
+        const ctMs = pts[peakIdx].t;
+        const half = peakVal * 0.5;
+
+        // Interpolación lineal cruce ascendente al 50%
+        let tUp = null;
+        for (let i = 1; i <= peakIdx; i++) {
+          if (pts[i - 1].val <= half && pts[i].val >= half) {
+            const dv = pts[i].val - pts[i - 1].val;
+            tUp = pts[i - 1].t + (dv > 1e-6 ? ((half - pts[i - 1].val) / dv) * (pts[i].t - pts[i - 1].t) : 0);
+            break;
+          }
+        }
+
+        // Interpolación lineal cruce descendente al 50%
+        let tDown = null;
+        for (let i = peakIdx + 1; i < pts.length; i++) {
+          if (pts[i - 1].val >= half && pts[i].val <= half) {
+            const dv = pts[i - 1].val - pts[i].val;
+            tDown = pts[i - 1].t + (dv > 1e-6 ? ((pts[i - 1].val - half) / dv) * (pts[i].t - pts[i - 1].t) : 0);
+            break;
+          }
+        }
+        if (tUp === null || tDown === null || tDown <= tUp) return;
+
+        const pw50Ms = tDown - tUp;
+        const pw50T = (pw50Ms / durMs) * 100;
+
+        // AUC (mOD·s) por regla del trapecio y PAI (0-1)
+        let aucModS = 0;
+        for (let i = 1; i < pts.length; i++) {
+          const dtSec = (pts[i].t - pts[i - 1].t) / 1000;
+          aucModS += ((pts[i - 1].val + pts[i].val) * 0.5) * dtSec;
+        }
+        const pai = aucModS / (peakVal * (durMs / 1000));
+        if (!Number.isFinite(pw50Ms) || !Number.isFinite(pai) || pai <= 0 || pai > 1) return;
+
+        // Pendiente máxima de ascenso sistólico (mOD/s)
+        let slopeMax = 0;
+        for (let i = 1; i <= peakIdx; i++) {
+          const dtSec = (pts[i].t - pts[i - 1].t) / 1000;
+          if (dtSec > 0.005) {
+            const s = (pts[i].val - pts[i - 1].val) / dtSec;
+            if (Number.isFinite(s) && s > slopeMax) slopeMax = s;
+          }
+        }
+
+        // Remuestreo a 100 puntos (0..99)
+        const waveNorm = new Float32Array(100);
+        const waveMod = new Float32Array(100);
+        let j = 0;
+        for (let k = 0; k < 100; k++) {
+          const targetT = (k / 99) * durMs;
+          while (j < pts.length - 2 && pts[j + 1].t < targetT) j++;
+          const pA = pts[j];
+          const pB = pts[Math.min(pts.length - 1, j + 1)];
+          const dt = pB.t - pA.t;
+          const f = dt > 1e-6 ? Math.max(0, Math.min(1, (targetT - pA.t) / dt)) : 0;
+          const v = pA.val + (pB.val - pA.val) * f;
+          waveMod[k] = v;
+          waveNorm[k] = v / peakVal;
+        }
+
+        // Promedio de últimos 5 latidos para AUC
+        state.aucQueue.push(aucModS);
+        if (state.aucQueue.length > CONFIG.aucAvgBeats) state.aucQueue.shift();
+        state.liveAUC = mean(state.aucQueue);
+
+        // Suavizado suave de métricas en vivo
+        state.livePW50 = state.livePW50 === null ? pw50Ms : (state.livePW50 * 0.6 + pw50Ms * 0.4);
+        state.livePW50T = state.livePW50T === null ? pw50T : (state.livePW50T * 0.6 + pw50T * 0.4);
+        state.livePAI = state.livePAI === null ? pai : (state.livePAI * 0.6 + pai * 0.4);
+        state.liveMOD = state.liveMOD === null ? peakVal : (state.liveMOD * 0.6 + peakVal * 0.4);
+        state.liveCT = state.liveCT === null ? ctMs : (state.liveCT * 0.6 + ctMs * 0.4);
+        if (slopeMax > 0) {
+          state.liveSlopeMax = state.liveSlopeMax === null ? slopeMax : (state.liveSlopeMax * 0.6 + slopeMax * 0.4);
+        }
+
+        // VPP (%) en ventana respiratoria de 12s
+        state.beatAmps.push({ t: v2.t, amp: peakVal });
+        const vppCutoff = v2.t - CONFIG.vppWindowMs;
+        while (state.beatAmps.length > CONFIG.vppMaxBeats || (state.beatAmps.length > 0 && state.beatAmps[0].t < vppCutoff)) {
+          state.beatAmps.shift();
+        }
+        if (state.beatAmps.length >= 4) {
+          let aMin = Infinity, aMax = -Infinity;
+          for (const b of state.beatAmps) {
+            if (b.amp < aMin) aMin = b.amp;
+            if (b.amp > aMax) aMax = b.amp;
+          }
+          const aMean = (aMax + aMin) / 2;
+          if (aMean > 0.01) state.liveVPP = ((aMax - aMin) / aMean) * 100;
+        }
+
+        // Acumular en la fase activa del protocolo
+        const ph = getCurrentPhase();
+        if (ph && ph.recordPhase) {
+          state.phaseBeats[ph.recordPhase].push({
+            durMs, pw50Ms, pw50T, pai, mod: peakVal, auc: aucModS, ctMs,
+            ip: state.liveIP, vpp: state.liveVPP, slopeMax, hr: 60000 / durMs,
+            waveNorm, waveMod
+          });
+        }
+      }
+
+      function computePhaseSummary(beats) {
+        if (!beats || beats.length === 0) return null;
+        const medAmp = median(beats.map(b => b.mod));
+        const medDur = median(beats.map(b => b.durMs));
+        const clean = beats.filter(b =>
+          b.mod >= medAmp * 0.5 && b.mod <= medAmp * 2.0 &&
+          b.durMs >= medDur * 0.5 && b.durMs <= medDur * 2.0
+        );
+        const pool = clean.length >= 3 ? clean : beats;
+        const stable = pool.slice(-CONFIG.templateMaxBeats);
+
+        const avgNorm = new Float32Array(100);
+        const avgMod = new Float32Array(100);
+        for (let k = 0; k < 100; k++) {
+          let sN = 0, sM = 0;
+          for (let i = 0; i < stable.length; i++) {
+            sN += stable[i].waveNorm[k];
+            sM += stable[i].waveMod[k];
+          }
+          avgNorm[k] = sN / stable.length;
+          avgMod[k] = sM / stable.length;
+        }
+
+        let peakK = 0, peakN = -1;
+        for (let k = 0; k < 100; k++) {
+          if (avgNorm[k] > peakN) { peakN = avgNorm[k]; peakK = k; }
+        }
+        let kUp = 0, kDown = 50;
+        const halfN = peakN * 0.5;
+        for (let k = 1; k <= peakK; k++) {
+          if (avgNorm[k - 1] <= halfN && avgNorm[k] >= halfN) {
+            const d = avgNorm[k] - avgNorm[k - 1];
+            kUp = (k - 1) + (d > 1e-6 ? (halfN - avgNorm[k - 1]) / d : 0);
+            break;
+          }
+        }
+        for (let k = peakK + 1; k < 100; k++) {
+          if (avgNorm[k - 1] >= halfN && avgNorm[k] <= halfN) {
+            const d = avgNorm[k - 1] - avgNorm[k];
+            kDown = (k - 1) + (d > 1e-6 ? (avgNorm[k - 1] - halfN) / d : 0);
+            break;
+          }
+        }
+
+        return {
+          nBeats: stable.length,
+          durMs: median(stable.map(b => b.durMs)),
+          pw50Ms: median(stable.map(b => b.pw50Ms)),
+          pw50T: median(stable.map(b => b.pw50T)),
+          pai: median(stable.map(b => b.pai)),
+          mod: median(stable.map(b => b.mod)),
+          auc: median(stable.map(b => b.auc)),
+          ctMs: median(stable.map(b => b.ctMs)),
+          ip: median(stable.map(b => b.ip).filter(Number.isFinite)),
+          vpp: median(stable.map(b => b.vpp).filter(Number.isFinite)),
+          slopeMax: median(stable.map(b => b.slopeMax).filter(Number.isFinite)),
+          hr: median(stable.map(b => b.hr)),
+          waveNorm: avgNorm,
+          waveMod: avgMod,
+          kUp,
+          kDown
+        };
+      }
+
+      function recomputeAllPhaseStats() {
+        state.phaseStats.basal = computePhaseSummary(state.phaseBeats.basal);
+        state.phaseStats.plr = computePhaseSummary(state.phaseBeats.plr);
+        state.phaseStats.recup = computePhaseSummary(state.phaseBeats.recup);
+      }
+
+      // ------------------------------------------------------------------------
+      // 9. DIAGNÓSTICO, UI Y REGISTRO SERIE TEMPORAL
+      // ------------------------------------------------------------------------
+      function updateDiagnostics(r, g, raw, spanM) {
+        els.diagFpsRG.textContent = `FPS: ${Math.round(state.fps)} · R: ${Math.round(r)} · G: ${Math.round(g)}`;
+
+        if (state.sourceMode === 'sim') {
+          els.qualityBadge.className = 'quality-badge sim';
+          els.qualityText.textContent = 'Simulación';
+          els.camPip.className = 'cam-pip sim';
+          els.diagAlert.textContent = 'Señal sintética estable';
+          els.diagAlert.className = 'diag-alert ok';
+          return;
+        }
+
+        if (raw > 250) {
+          els.qualityBadge.className = 'quality-badge warn';
+          els.qualityText.textContent = 'Saturado';
+          els.camPip.className = 'cam-pip warn';
+          els.diagAlert.textContent = 'Saturado (>250): probar canal G';
+          els.diagAlert.className = 'diag-alert warn';
+        } else if (raw < 15 || (state.channel === 'R' && r < 60)) {
+          els.qualityBadge.className = 'quality-badge bad';
+          els.qualityText.textContent = 'Sin dedo';
+          els.camPip.className = 'cam-pip bad';
+          els.diagAlert.textContent = 'Poca luz: apoyar pulpejo sobre lente y flash';
+          els.diagAlert.className = 'diag-alert bad';
+        } else if (spanM >= 1.2 && state.liveHR !== null) {
+          els.qualityBadge.className = 'quality-badge good';
+          els.qualityText.textContent = 'Estable';
+          els.camPip.className = 'cam-pip good';
+          els.diagAlert.textContent = 'Señal estable';
+          els.diagAlert.className = 'diag-alert ok';
+        } else {
+          els.qualityBadge.className = 'quality-badge warn';
+          els.qualityText.textContent = 'Inestable';
+          els.camPip.className = 'cam-pip warn';
+          els.diagAlert.textContent = 'Mantener dedo quieto';
+          els.diagAlert.className = 'diag-alert warn';
+        }
+      }
+
+      function flashBeatDot() {
+        els.beatDot.classList.add('pulse');
+        setTimeout(() => els.beatDot.classList.remove('pulse'), 110);
+      }
+
+      function updateLiveUI() {
+        const hrStr = state.liveHR !== null ? Math.round(state.liveHR) : '--';
+        els.qrHR.textContent = hrStr;
+        els.qrMOD.textContent = fmt(state.liveMOD, 1);
+        els.qrIP.textContent = fmt(state.liveIP, 2);
+        els.qrPW50.textContent = fmt(state.livePW50, 0);
+
+        els.pPW50.textContent = fmt(state.livePW50, 0);
+        els.pPW50T.textContent = fmt(state.livePW50T, 1);
+        els.pPAI.textContent = fmt(state.livePAI, 2);
+        els.pMOD.textContent = fmt(state.liveMOD, 1);
+        els.pAUC.textContent = fmt(state.liveAUC, 2);
+        els.pCT.textContent = fmt(state.liveCT, 0);
+        els.pIP.textContent = fmt(state.liveIP, 2);
+        els.pVPP.textContent = fmt(state.liveVPP, 1);
+        els.pSlope.textContent = fmt(state.liveSlopeMax, 1);
+        els.pHR.textContent = hrStr;
+      }
+
+      function logSeriesSecond() {
+        const ph = getCurrentPhase();
+        state.seriesRows.push({
+          timestamp: new Date().toISOString(),
+          tiempo_s: state.elapsedTotalSec,
+          fase: ph ? ph.id : 'idle',
+          FC: state.liveHR !== null ? Math.round(state.liveHR) : '',
+          IP: state.liveIP !== null ? state.liveIP.toFixed(2) : '',
+          VPP: state.liveVPP !== null ? state.liveVPP.toFixed(1) : '',
+          d_mOD: state.liveMOD !== null ? state.liveMOD.toFixed(2) : '',
+          AUC_mOD_s: state.liveAUC !== null ? state.liveAUC.toFixed(3) : '',
+          PW50_ms: state.livePW50 !== null ? state.livePW50.toFixed(1) : '',
+          PW50_T_pct: state.livePW50T !== null ? state.livePW50T.toFixed(1) : '',
+          PAI: state.livePAI !== null ? state.livePAI.toFixed(3) : '',
+          CT_ms: state.liveCT !== null ? state.liveCT.toFixed(1) : '',
+          pend_max_mOD_s: state.liveSlopeMax !== null ? state.liveSlopeMax.toFixed(1) : '',
+          canal: state.channel,
+          R: state.avgR !== null ? state.avgR.toFixed(1) : '',
+          G: state.avgG !== null ? state.avgG.toFixed(1) : ''
+        });
+        els.btnExportSeries.disabled = false;
+      }
+
+      function updateComparisonUI() {
+        const b = state.phaseStats.basal;
+        const p = state.phaseStats.plr;
+        const r = state.phaseStats.recup;
+
+        els.compareBeatsMeta.textContent = `Basal: ${b ? b.nBeats : 0} · PLR: ${p ? p.nBeats : 0} · Recup: ${r ? r.nBeats : 0}`;
+        drawCompareChart();
+
+        if (!b && !p && !r) {
+          els.compareTableBody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--text-muted);">Completá el protocolo PLR para comparar fases</td></tr>';
+          return;
+        }
+
+        const rows = [
+          { name: 'PW50 (ms)',       key: 'pw50Ms',   dec: 0 },
+          { name: 'PW50 / T (%)',    key: 'pw50T',    dec: 1 },
+          { name: 'PAI (0–1)',       key: 'pai',      dec: 2 },
+          { name: 'ΔmOD (mOD)',      key: 'mod',      dec: 1 },
+          { name: 'AUC (mOD·s)',     key: 'auc',      dec: 2 },
+          { name: 'CT (ms)',         key: 'ctMs',     dec: 0 },
+          { name: 'IP (%)',          key: 'ip',       dec: 2 },
+          { name: 'VPP (%)',         key: 'vpp',      dec: 1 },
+          { name: 'Pend. Máx (mOD/s)', key: 'slopeMax', dec: 1 },
+          { name: 'FC (lpm)',        key: 'hr',       dec: 0 }
+        ];
+
+        els.compareTableBody.innerHTML = rows.map(row => {
+          const vb = b ? b[row.key] : null;
+          const vp = p ? p[row.key] : null;
+          const vr = r ? r[row.key] : null;
+          let deltaStr = '--', cls = 'delta-neu';
+          if (Number.isFinite(vb) && Number.isFinite(vp) && Math.abs(vb) > 1e-6) {
+            const dPct = ((vp - vb) / vb) * 100;
+            deltaStr = `${dPct >= 0 ? '+' : ''}${dPct.toFixed(1)}%`;
+            if (Math.abs(dPct) >= 3) cls = dPct > 0 ? 'delta-pos' : 'delta-neg';
+          }
+          return `
+            <tr>
+              <td>${row.name}</td>
+              <td>${fmt(vb, row.dec)}</td>
+              <td>${fmt(vp, row.dec)}</td>
+              <td>${fmt(vr, row.dec)}</td>
+              <td class="${cls}">${deltaStr}</td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      // ------------------------------------------------------------------------
+      // 10. GRÁFICOS EN CANVAS (HIDPI)
+      // ------------------------------------------------------------------------
+      function prepareCanvas(canvas, ctx) {
+        const rect = canvas.getBoundingClientRect();
+        if (rect.width <= 0 || rect.height <= 0) return null;
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const tw = Math.round(rect.width * dpr);
+        const th = Math.round(rect.height * dpr);
+        if (canvas.width !== tw || canvas.height !== th) {
+          canvas.width = tw;
+          canvas.height = th;
+        }
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        return { w: rect.width, h: rect.height };
+      }
+
+      function drawGrid(ctx, w, h, cols, rows) {
+        ctx.strokeStyle = '#21262D';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        for (let i = 1; i < cols; i++) {
+          const x = Math.round((w / cols) * i) + 0.5;
+          ctx.moveTo(x, 0); ctx.lineTo(x, h);
+        }
+        for (let j = 1; j < rows; j++) {
+          const y = Math.round((h / rows) * j) + 0.5;
+          ctx.moveTo(0, y); ctx.lineTo(w, y);
+        }
+        ctx.stroke();
+      }
+
+      function drawPPGChart() {
+        const dim = prepareCanvas(els.ppgCanvas, ppgCtx);
+        if (!dim) return;
+        const { w, h } = dim;
+
+        ppgCtx.fillStyle = '#12161D';
+        ppgCtx.fillRect(0, 0, w, h);
+        drawGrid(ppgCtx, w, h, 8, 4);
+
+        const buf = state.ppgBuffer;
+        if (buf.length < 2) {
+          ppgCtx.fillStyle = '#6E7681';
+          ppgCtx.font = '12px system-ui, sans-serif';
+          ppgCtx.textAlign = 'center';
+          ppgCtx.fillText('Tocá Cámara o Sim para visualizar la onda PPG', w / 2, h / 2 + 4);
+          return;
+        }
+
+        let minV = Infinity, maxV = -Infinity;
+        for (let i = 0; i < buf.length; i++) {
+          if (buf[i].mod < minV) minV = buf[i].mod;
+          if (buf[i].mod > maxV) maxV = buf[i].mod;
+        }
+        const mid = (maxV + minV) / 2;
+        const span = Math.max(maxV - minV, 0.8);
+        const minPlot = mid - span / 2;
+        const padY = h * 0.14;
+        const usableH = h - padY * 2;
+        const tEnd = buf[buf.length - 1].t;
+        const tStart = tEnd - CONFIG.ppgWindowMs;
+
+        const mapX = t => ((t - tStart) / CONFIG.ppgWindowMs) * w;
+        const mapY = v => h - padY - ((v - minPlot) / span) * usableH;
+
+        ppgCtx.strokeStyle = '#F85149';
+        ppgCtx.lineWidth = 2.1;
+        ppgCtx.lineJoin = 'round';
+        ppgCtx.beginPath();
+        for (let i = 0; i < buf.length; i++) {
+          const x = mapX(buf[i].t);
+          const y = mapY(buf[i].mod);
+          if (i === 0) ppgCtx.moveTo(x, y);
+          else ppgCtx.lineTo(x, y);
+        }
+        ppgCtx.stroke();
+
+        // Marcadores discretos en picos sistólicos
+        ppgCtx.fillStyle = '#E6EDF3';
+        for (let i = 0; i < buf.length; i++) {
+          if (!buf[i].isPeak) continue;
+          ppgCtx.beginPath();
+          ppgCtx.arc(mapX(buf[i].t), mapY(buf[i].mod), 2.5, 0, Math.PI * 2);
+          ppgCtx.fill();
+        }
+      }
+
+      function drawCompareChart() {
+        const dim = prepareCanvas(els.compareCanvas, compareCtx);
+        if (!dim) return;
+        const { w, h } = dim;
+
+        compareCtx.fillStyle = '#12161D';
+        compareCtx.fillRect(0, 0, w, h);
+
+        const padL = 38, padR = 14, padT = 16, padB = 26;
+        const plotW = Math.max(10, w - padL - padR);
+        const plotH = Math.max(10, h - padT - padB);
+
+        compareCtx.save();
+        compareCtx.translate(padL, padT);
+        drawGrid(compareCtx, plotW, plotH, 5, 4);
+        compareCtx.restore();
+
+        const b = state.phaseStats.basal;
+        const p = state.phaseStats.plr;
+        const r = state.showRecup ? state.phaseStats.recup : null;
+
+        if (!b && !p && !r) {
+          compareCtx.fillStyle = '#6E7681';
+          compareCtx.font = '12px system-ui, sans-serif';
+          compareCtx.textAlign = 'center';
+          compareCtx.fillText('Las ondas promedio aparecerán al registrar Basal y PLR', w / 2, h / 2 + 4);
+          return;
+        }
+
+        const isNorm = state.compareMode === 'norm';
+        const maxX = isNorm ? 100 : Math.max(b ? b.durMs : 0, p ? p.durMs : 0, r ? r.durMs : 0, 500);
+        const maxY = isNorm ? 1.06 : Math.max(b ? b.mod : 0, p ? p.mod : 0, r ? r.mod : 0, 2) * 1.12;
+
+        const mapX = x => padL + (x / maxX) * plotW;
+        const mapY = y => padT + plotH - (y / maxY) * plotH;
+
+        compareCtx.fillStyle = '#8B949E';
+        compareCtx.font = '10px system-ui, sans-serif';
+        compareCtx.textAlign = 'right';
+        for (let i = 0; i <= 4; i++) {
+          const val = (maxY * i) / 4;
+          compareCtx.fillText(isNorm ? val.toFixed(2) : val.toFixed(0), padL - 5, mapY(val) + 3);
+        }
+        compareCtx.textAlign = 'center';
+        for (let i = 0; i <= 4; i++) {
+          const xv = (maxX * i) / 4;
+          compareCtx.fillText(isNorm ? `${Math.round(xv)}%` : `${Math.round(xv)}ms`, mapX(xv), h - 8);
+        }
+
+        if (isNorm) {
+          const y50 = mapY(0.5);
+          compareCtx.strokeStyle = 'rgba(230, 237, 243, 0.2)';
+          compareCtx.setLineDash([4, 4]);
+          compareCtx.beginPath();
+          compareCtx.moveTo(padL, y50);
+          compareCtx.lineTo(padL + plotW, y50);
+          compareCtx.stroke();
+          compareCtx.setLineDash([]);
+        }
+
+        const drawTemplate = (stat, color, dashed = false, pwOffset = 0) => {
+          if (!stat) return;
+          const arr = isNorm ? stat.waveNorm : stat.waveMod;
+          compareCtx.strokeStyle = color;
+          compareCtx.lineWidth = dashed ? 1.8 : 2.3;
+          if (dashed) compareCtx.setLineDash([5, 4]);
+          compareCtx.beginPath();
+          for (let k = 0; k < 100; k++) {
+            const xv = isNorm ? k : (k / 99) * stat.durMs;
+            const x = mapX(xv);
+            const y = mapY(arr[k]);
+            if (k === 0) compareCtx.moveTo(x, y);
+            else compareCtx.lineTo(x, y);
+          }
+          compareCtx.stroke();
+          compareCtx.setLineDash([]);
+
+          // Segmento horizontal PW50 para Basal y PLR
+          if (!dashed) {
+            const x1 = mapX(isNorm ? stat.kUp : (stat.kUp / 99) * stat.durMs);
+            const x2 = mapX(isNorm ? stat.kDown : (stat.kDown / 99) * stat.durMs);
+            const y50 = mapY(isNorm ? 0.5 : stat.mod * 0.5) + pwOffset;
+            compareCtx.strokeStyle = color;
+            compareCtx.lineWidth = 3.2;
+            compareCtx.beginPath();
+            compareCtx.moveTo(x1, y50);
+            compareCtx.lineTo(x2, y50);
+            compareCtx.stroke();
+          }
+        };
+
+        drawTemplate(b, '#58A6FF', false, -3);
+        drawTemplate(p, '#F85149', false, 3);
+        drawTemplate(r, '#3FB950', true, 0);
+      }
+
+      // ------------------------------------------------------------------------
+      // 11. EXPORTACIÓN CSV COMPLETA
+      // ------------------------------------------------------------------------
+      function downloadCSV(filename, content) {
+        const blob = new Blob([content], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      }
+
+      function getDateStamp() {
+        const d = new Date();
+        const pad = n => String(n).padStart(2, '0');
+        return `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}`;
+      }
+
+      function exportSeriesCSV() {
+        if (state.seriesRows.length === 0) return;
+        const headers = [
+          'timestamp', 'tiempo_s', 'fase', 'FC', 'IP', 'VPP', 'd_mOD',
+          'AUC_mOD_s', 'PW50_ms', 'PW50_T_pct', 'PAI', 'CT_ms', 'pend_max_mOD_s', 'canal', 'R', 'G'
+        ];
+        const lines = [headers.join(',')];
+        for (const r of state.seriesRows) {
+          lines.push(headers.map(h => (r[h] !== null && r[h] !== undefined) ? r[h] : '').join(','));
+        }
+        downloadCSV(`pulso_plr_serie_${getDateStamp()}.csv`, lines.join('\n'));
+      }
+
+      function exportCompareCSV() {
+        const b = state.phaseStats.basal;
+        const p = state.phaseStats.plr;
+        const r = state.phaseStats.recup;
+        if (!b && !p && !r) return;
+
+        const lines = [];
+        lines.push('RESUMEN_FASES,Basal,PLR,Recuperacion,Delta_pct_PLR_vs_Basal');
+        const metrics = [
+          ['PW50_ms', 'pw50Ms', 1], ['PW50_T_pct', 'pw50T', 2], ['PAI', 'pai', 3],
+          ['d_mOD', 'mod', 2], ['AUC_mOD_s', 'auc', 3], ['CT_ms', 'ctMs', 1],
+          ['IP_pct', 'ip', 2], ['VPP_pct', 'vpp', 1], ['pend_max_mOD_s', 'slopeMax', 1], ['FC_lpm', 'hr', 1]
+        ];
+        for (const [label, key, dec] of metrics) {
+          const vb = b && Number.isFinite(b[key]) ? b[key] : null;
+          const vp = p && Number.isFinite(p[key]) ? p[key] : null;
+          const vr = r && Number.isFinite(r[key]) ? r[key] : null;
+          const dp = (vb !== null && vp !== null && Math.abs(vb) > 1e-6) ? (((vp - vb) / vb) * 100).toFixed(1) : '';
+          lines.push([
+            label,
+            vb !== null ? vb.toFixed(dec) : '',
+            vp !== null ? vp.toFixed(dec) : '',
+            vr !== null ? vr.toFixed(dec) : '',
+            dp
+          ].join(','));
+        }
+
+        lines.push('');
+        lines.push('punto_pct,basal_norm,plr_norm,recup_norm,basal_mOD,plr_mOD,recup_mOD');
+        for (let k = 0; k < 100; k++) {
+          lines.push([
+            k,
+            b ? b.waveNorm[k].toFixed(4) : '',
+            p ? p.waveNorm[k].toFixed(4) : '',
+            r ? r.waveNorm[k].toFixed(4) : '',
+            b ? b.waveMod[k].toFixed(3) : '',
+            p ? p.waveMod[k].toFixed(3) : '',
+            r ? r.waveMod[k].toFixed(3) : ''
+          ].join(','));
+        }
+        downloadCSV(`pulso_plr_ondas_${getDateStamp()}.csv`, lines.join('\n'));
+      }
+
+      // ------------------------------------------------------------------------
+      // 12. BUCLE PRINCIPAL BLINDADO
+      // ------------------------------------------------------------------------
+      function loop(nowMs) {
+        if (!state.running) return;
+        state.rafId = requestAnimationFrame(loop);
+
+        const dtMs = nowMs - state.lastFrameTime;
+        if (dtMs < 28) return;
+
+        const dtSec = Math.min(Math.max(dtMs / 1000, 0.001), 0.25);
+        state.lastFrameTime = nowMs;
+        const instFps = 1 / dtSec;
+        state.fps = state.fps === 0 ? instFps : (state.fps * 0.85 + instFps * 0.15);
+
+        try {
+          tickProtocol(nowMs);
+          const rgb = state.sourceMode === 'camera'
+            ? extractCameraRGB()
+            : generateSimulatedRGB(nowMs, dtSec);
+          if (rgb) {
+            processSample(rgb, nowMs);
+            drawPPGChart();
+          }
+        } catch (err) {
+          console.warn('Error en tick:', err);
+        }
+      }
+
+      // ------------------------------------------------------------------------
+      // 13. EVENTOS DE USUARIO
+      // ------------------------------------------------------------------------
+      els.btnCamera.addEventListener('click', () => {
+        unlockAudio();
+        if (state.sourceMode === 'camera') {
+          if (state.protocolActive) stopProtocol(false);
+          stopSource();
+        } else {
+          startCamera(state.selectedDeviceId);
+        }
+      });
+
+      els.btnTorch.addEventListener('click', () => setTorch(!state.torchOn));
+
+      els.btnSim.addEventListener('click', () => {
+        unlockAudio();
+        if (state.sourceMode === 'sim') {
+          if (state.protocolActive) stopProtocol(false);
+          stopSource();
+        } else {
+          startSimulationSource();
+        }
+      });
+
+      els.btnChR.addEventListener('click', () => {
+        state.channel = 'R';
+        els.btnChR.classList.add('active');
+        els.btnChG.classList.remove('active');
+        resetSignalDSP();
+      });
+
+      els.btnChG.addEventListener('click', () => {
+        state.channel = 'G';
+        els.btnChG.classList.add('active');
+        els.btnChR.classList.remove('active');
+        resetSignalDSP();
+      });
+
+      els.btnStartPLR.addEventListener('click', () => {
+        if (state.protocolActive) stopProtocol(false);
+        else startProtocol(false);
+      });
+
+      els.btnSound.addEventListener('click', () => {
+        state.soundEnabled = !state.soundEnabled;
+        els.btnSound.textContent = state.soundEnabled ? 'Audio ON' : 'Audio OFF';
+        els.btnSound.classList.toggle('active', state.soundEnabled);
+        if (state.soundEnabled) playBeep(800, 80, 0, 0.1);
+      });
+
+      els.cameraSelect.addEventListener('change', e => {
+        state.selectedDeviceId = e.target.value;
+        if (state.sourceMode === 'camera') startCamera(state.selectedDeviceId);
+      });
+
+      [els.durStab, els.durBasal, els.durRaise, els.durPLR, els.durLower, els.durRecup].forEach(inp => {
+        inp.addEventListener('change', updateConfigSummary);
+      });
+
+      els.btnModeNorm.addEventListener('click', () => {
+        state.compareMode = 'norm';
+        els.btnModeNorm.classList.add('active');
+        els.btnModeReal.classList.remove('active');
+        drawCompareChart();
+      });
+
+      els.btnModeReal.addEventListener('click', () => {
+        state.compareMode = 'real';
+        els.btnModeReal.classList.add('active');
+        els.btnModeNorm.classList.remove('active');
+        drawCompareChart();
+      });
+
+      els.chkShowRecup.addEventListener('change', e => {
+        state.showRecup = e.target.checked;
+        drawCompareChart();
+      });
+
+      els.btnExportSeries.addEventListener('click', exportSeriesCSV);
+      els.btnExportCompare.addEventListener('click', exportCompareCSV);
+
+      window.addEventListener('resize', () => {
+        drawPPGChart();
+        drawCompareChart();
+      });
+
+      window.addEventListener('load', () => {
+        generateAppIcons();
+        if (!window.isSecureContext && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {
+          showNotice('Sin HTTPS el navegador bloquea cámara y flash. Podés probar todo el protocolo tocando Sim.', 'warn');
+        }
+        updateConfigSummary();
+        drawPPGChart();
+        drawCompareChart();
+      });
+    })();
+  </script>
+</body>
+</html>
